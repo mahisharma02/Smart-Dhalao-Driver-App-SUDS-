@@ -1,0 +1,96 @@
+import React, { useContext } from 'react'
+import { AppContext } from '../App'
+import { ActiveTripBanner } from '../components/ActiveTripBanner'
+import { LanguageSelector } from '../components/LanguageSelector'
+import { StatusBadge } from '../components/StatusBadge'
+import { supabase } from '../supabase/client'
+import { useNavigate } from 'react-router-dom'
+import { User, Phone, Mail, LogOut, Globe } from 'lucide-react'
+
+const InfoRow = ({ icon: Icon, label, value }) => (
+  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '14px 0', borderBottom: '1px solid #F3F4F6' }}>
+    <div style={{ width: '38px', height: '38px', borderRadius: '10px', backgroundColor: '#F8F9FA', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: '#6B7280' }}>
+      <Icon size={18} />
+    </div>
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: '500', marginBottom: '2px' }}>{label}</div>
+      <div style={{ fontSize: '15px', color: '#1F2937', fontWeight: '600', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value || '—'}</div>
+    </div>
+  </div>
+)
+
+export const ProfilePage = () => {
+  const { driver, activeAssignment, lang, setLang, t } = useContext(AppContext)
+  const navigate = useNavigate()
+  const [logoutLoading, setLogoutLoading] = React.useState(false)
+
+  const handleLogout = async () => {
+    setLogoutLoading(true)
+    await supabase.auth.signOut()
+    navigate('/login', { replace: true })
+  }
+
+  if (!driver) return (
+    <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <p style={{ color: '#9CA3AF' }}>{t('loading')}</p>
+    </div>
+  )
+
+  const name = driver.name ?? driver.full_name ?? t('na')
+  const email = driver.email ?? t('na')
+  const phone = driver.phone ?? driver.phone_number ?? null
+  const status = driver.status ?? 'offline'
+
+  return (
+    <div style={{ minHeight: '100dvh', backgroundColor: '#FFFFFF', paddingBottom: '90px' }}>
+      {activeAssignment && <ActiveTripBanner activeAssignment={activeAssignment} />}
+
+      {/* Header */}
+      <div style={{
+        padding: '48px 24px 28px',
+        paddingTop: activeAssignment ? '20px' : 'max(env(safe-area-inset-top), 48px)',
+        background: 'linear-gradient(135deg, #16A34A 0%, #22C55E 100%)',
+        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px',
+      }}>
+        <div style={{ width: '88px', height: '88px', borderRadius: '50%', backgroundColor: 'rgba(255,255,255,0.25)', border: '3px solid rgba(255,255,255,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <User size={44} color="#FFFFFF" />
+        </div>
+        <div style={{ textAlign: 'center' }}>
+          <h1 style={{ fontSize: '22px', fontWeight: '800', color: '#FFFFFF', margin: '0 0 4px', letterSpacing: '-0.3px' }}>{name}</h1>
+          <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.9)', margin: '0 0 10px', fontFamily: 'monospace' }}>ID: {driver.id?.slice(0, 8).toUpperCase()}</p>
+          <StatusBadge status={status} t={t} />
+        </div>
+      </div>
+
+      <div style={{ padding: '20px 16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        
+        {/* Driver info */}
+        <div style={{ backgroundColor: '#F8F9FA', borderRadius: '16px', padding: '4px 16px' }}>
+          <p style={{ fontSize: '11px', fontWeight: '700', color: '#9CA3AF', letterSpacing: '0.08em', textTransform: 'uppercase', margin: '12px 0 0' }}>{t('driverInfo')}</p>
+          <InfoRow icon={Mail} label={t('email')} value={email} />
+          {phone && <InfoRow icon={Phone} label={t('phone')} value={phone} />}
+        </div>
+
+        {/* Language */}
+        <div style={{ backgroundColor: '#F8F9FA', borderRadius: '16px', padding: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{ width: '38px', height: '38px', borderRadius: '10px', backgroundColor: '#FFFFFF', border: '1px solid #E5E7EB', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B7280' }}>
+              <Globe size={18} />
+            </div>
+            <span style={{ fontSize: '15px', fontWeight: '600', color: '#1F2937' }}>{t('language')}</span>
+          </div>
+          <LanguageSelector lang={lang} setLang={setLang} />
+        </div>
+
+        <button
+          onClick={handleLogout}
+          disabled={logoutLoading}
+          style={{ width: '100%', padding: '18px', backgroundColor: '#FEE2E2', color: '#B91C1C', border: 'none', borderRadius: '14px', fontSize: '16px', fontWeight: '700', cursor: logoutLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', fontFamily: 'inherit', opacity: logoutLoading ? 0.7 : 1 }}
+        >
+          <LogOut size={20} />
+          {logoutLoading ? t('loggingOut') : t('logout')}
+        </button>
+      </div>
+    </div>
+  )
+}
