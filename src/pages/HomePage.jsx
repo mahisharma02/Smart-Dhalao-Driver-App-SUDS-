@@ -83,7 +83,7 @@ export const HomePage = () => {
           </div>
         ) : (
           <div className="bg-white rounded-[24px] p-8 border border-border shadow-sm flex flex-col items-center justify-center text-center gap-5 my-auto">
-            <div className="w-20 h-20 rounded-full bg-blue-50 flex items-center justify-center mb-2">
+            <div className="w-20 h-20 rounded-full bg-primary-light flex items-center justify-center mb-2">
               <Bell size={36} className="text-primary opacity-80" />
             </div>
             <p className="text-[22px] font-black text-text-main m-0 leading-tight">{t('waitingForAssignment')}</p>

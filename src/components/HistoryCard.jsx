@@ -3,10 +3,10 @@ import { formatDate, formatTime } from '../utils/formatters'
 import { MapPin, Clock, CheckCircle } from 'lucide-react'
 
 const STATUS_COLORS = {
-  completed:   'bg-green-100 text-green-700',
+  completed:   'bg-primary-light text-primary',
   pending:     'bg-yellow-100 text-yellow-700',
-  accepted:    'bg-blue-100 text-blue-700',
-  in_progress: 'bg-blue-100 text-blue-700',
+  accepted:    'bg-primary-light text-primary',
+  in_progress: 'bg-primary-light text-primary',
   rejected:    'bg-red-100 text-red-700',
   expired:     'bg-gray-100 text-gray-700',
   cancelled:   'bg-red-100 text-red-700',
@@ -28,7 +28,7 @@ export const HistoryCard = ({ assignment, t }) => {
     <div className="bg-card rounded-2xl border border-border shadow-sm p-4 flex flex-col gap-3">
       <div className="flex justify-between items-start">
         <div className="flex items-center gap-3 flex-1 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary-light flex items-center justify-center shrink-0">
             <MapPin size={20} className="text-success" />
           </div>
           <div className="min-w-0">

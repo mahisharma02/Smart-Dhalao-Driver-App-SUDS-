@@ -135,7 +135,7 @@ export const MapPage = () => {
                 <p className="text-[12px] font-medium text-text-muted mt-1 m-0">{dLat.toFixed(5)}, {dLon.toFixed(5)}</p>
               ))}
             </div>
-            <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-full bg-primary-light flex items-center justify-center">
               <MapPin size={20} className="text-primary" />
             </div>
           </div>

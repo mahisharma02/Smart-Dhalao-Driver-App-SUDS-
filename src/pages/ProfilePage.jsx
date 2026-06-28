@@ -49,7 +49,7 @@ export const ProfilePage = () => {
       <div style={{
         padding: '48px 24px 28px',
         paddingTop: activeAssignment ? '20px' : 'max(env(safe-area-inset-top), 48px)',
-        background: 'linear-gradient(135deg, #16A34A 0%, #22C55E 100%)',
+        background: 'linear-gradient(135deg, #0A1707 0%, #153010 100%)',
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px',
       }}>
         <div style={{ width: '88px', height: '88px', borderRadius: '50%', backgroundColor: 'rgba(255,255,255,0.25)', border: '3px solid rgba(255,255,255,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

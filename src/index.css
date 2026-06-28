@@ -1,15 +1,17 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary: #2563EB;
-  --color-success: #22C55E;
+  --color-primary: #153010;
+  --color-primary-light: #EAF5E8;
+  --color-primary-dark: #1B3B12;
+  --color-success: #153010;
   --color-warning: #F59E0B;
   --color-danger: #EF4444;
-  --color-surface: #F8FAFC;
+  --color-surface: #F7FAF6;
   --color-card: #FFFFFF;
-  --color-border: #E5E7EB;
-  --color-text-main: #111827;
-  --color-text-muted: #6B7280;
+  --color-border: #C9DEC3;
+  --color-text-main: #1F2937;
+  --color-text-muted: #64748B;
 }
 
 @layer base {
@@ -50,7 +52,7 @@
 
 @layer components {
   .btn-primary {
-    @apply flex items-center justify-center gap-2 bg-primary text-white font-semibold rounded-2xl min-h-[48px] px-6 transition-colors active:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply flex items-center justify-center gap-2 bg-primary text-white font-semibold rounded-2xl min-h-[48px] px-6 transition-colors active:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn-secondary {
     @apply flex items-center justify-center gap-2 bg-white text-text-main font-semibold rounded-2xl min-h-[48px] px-6 border border-border shadow-sm transition-colors active:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed;

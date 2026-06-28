@@ -1,10 +1,10 @@
 import React from 'react'
 
 const STATUS_CONFIG = {
-  available: { label: 'available', baseClass: 'bg-green-100 text-green-700', dotClass: 'bg-success' },
+  available: { label: 'available', baseClass: 'bg-primary-light text-primary', dotClass: 'bg-success' },
   busy:      { label: 'busy',      baseClass: 'bg-orange-100 text-orange-700', dotClass: 'bg-warning' },
   offline:   { label: 'offline',   baseClass: 'bg-gray-100 text-gray-700', dotClass: 'bg-gray-400' },
-  completed: { label: 'completed', baseClass: 'bg-blue-100 text-blue-700', dotClass: 'bg-primary' },
+  completed: { label: 'completed', baseClass: 'bg-primary-light text-primary', dotClass: 'bg-primary' },
   expired:   { label: 'expired',   baseClass: 'bg-red-100 text-red-700', dotClass: 'bg-danger' },
 }
 

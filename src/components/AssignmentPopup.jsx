@@ -186,7 +186,7 @@ export const AssignmentPopup = ({ notification, onDismiss }) => {
             <button
               onClick={handleAccept}
               disabled={acting}
-              className={`flex-[2] h-[52px] bg-success text-white rounded-[16px] flex items-center justify-center gap-2 text-[16px] font-bold shadow-md transition-opacity ${acting ? 'opacity-60 cursor-not-allowed' : 'hover:bg-green-600 active:bg-green-700'}`}
+              className={`flex-[2] h-[52px] bg-success text-white rounded-[16px] flex items-center justify-center gap-2 text-[16px] font-bold shadow-md transition-opacity ${acting ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary-dark active:bg-primary-dark'}`}
             >
               <Check size={20} />
               {t('accept')}
