@@ -22,6 +22,13 @@ export const LoginPage = () => {
     setError('')
     const { data: authData, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (authError) { setError(t('invalidCredentials')); setLoading(false); return }
+    const userRole = authData.user?.user_metadata?.role
+    if (userRole !== 'driver') {
+      await supabase.auth.signOut()
+      setError('Access denied: Drivers only.')
+      setLoading(false)
+      return
+    }
     const userId = authData.user?.id
     if (!userId) { setError(t('loginError')); setLoading(false); return }
     const { data: driver, error: driverError } = await getDriverByAuthId(userId)

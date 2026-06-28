@@ -6,12 +6,20 @@ export const useAuth = () => {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    const handleSession = async (sess) => {
+      if (sess && sess.user?.user_metadata?.role !== 'driver') {
+        await supabase.auth.signOut()
+        setSession(null)
+      } else {
+        setSession(sess)
+      }
+    }
+
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session)
-      setLoading(false)
+      handleSession(session).then(() => setLoading(false))
     })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session)
+      handleSession(session)
     })
     return () => subscription.unsubscribe()
   }, [])
