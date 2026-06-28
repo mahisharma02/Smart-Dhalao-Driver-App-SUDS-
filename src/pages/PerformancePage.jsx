@@ -63,7 +63,7 @@ export const PerformancePage = () => {
       <div className="px-6 space-y-4 mb-6">
         {/* Earnings Card */}
         <div className="bg-white rounded-2xl border border-border shadow-sm p-5 relative overflow-hidden">
-          <div className="absolute -right-6 -bottom-6 w-24 h-24 bg-primary-light rounded-full blur-2xl pointer-events-none" />
+          <div className="absolute -right-6 -bottom-6 w-24 h-24 bg-accent rounded-full blur-2xl pointer-events-none" />
           <div className="flex items-center gap-2 text-text-muted mb-4">
             <Wallet size={18} className="text-success" />
             <span className="text-[13px] font-bold uppercase tracking-wider">{lang === 'hi' ? 'मासिक कमाई' : 'Monthly Earnings'}</span>
@@ -78,7 +78,7 @@ export const PerformancePage = () => {
               <p className="text-[12px] text-text-muted font-medium mb-1 flex justify-end gap-1">
                 <span>{lang === 'hi' ? 'मूल वेतन:' : 'Base:'} ₹{baseSalary.toLocaleString()}</span>
               </p>
-              <p className="text-[12px] font-bold text-success bg-primary-light px-2 py-1 rounded-md inline-block">
+              <p className="text-[12px] font-bold text-success bg-accent px-2 py-1 rounded-md inline-block">
                 + ₹{bonusEarned.toLocaleString()} {lang === 'hi' ? 'बोनस' : 'Bonus'}
               </p>
             </div>
@@ -117,7 +117,7 @@ export const PerformancePage = () => {
 
         {/* Grid Stats */}
         <div className="grid grid-cols-2 gap-4">
-          <StatCard label={t('todayJobs')} value={todayCount} icon={<Briefcase size={18} />} accentClass="text-primary bg-primary-light" />
+          <StatCard label={t('todayJobs')} value={todayCount} icon={<Briefcase size={18} />} accentClass="text-primary bg-accent" />
           <StatCard label={lang === 'hi' ? 'स्वीकृति दर' : 'Acceptance'} value={`${acceptanceRate}%`} icon={<TrendingUp size={18} />} accentClass="text-orange-600 bg-orange-50" />
           
           <StatCard label={lang === 'hi' ? 'कुल जॉब्स' : 'Lifetime Jobs'} value={lifetimeCompleted} icon={<Award size={18} />} accentClass="text-purple-600 bg-purple-50" />
@@ -131,7 +131,7 @@ export const PerformancePage = () => {
         <div className="bg-card rounded-2xl border border-border shadow-sm p-5 space-y-3 mt-2">
           <div className="flex justify-between items-center">
             <span className="text-[13px] font-medium text-text-muted">{lang === 'hi' ? 'वर्तमान बैज' : 'Current Badge'}</span>
-            <span className="text-[13px] font-bold text-primary flex items-center gap-1.5 bg-primary-light px-2.5 py-1 rounded-lg">
+            <span className="text-[13px] font-bold text-primary flex items-center gap-1.5 bg-accent px-2.5 py-1 rounded-lg">
               <Award size={14} /> {badge}
             </span>
           </div>
@@ -154,7 +154,7 @@ export const PerformancePage = () => {
                     <div className="text-[16px] font-bold text-gray-800">
                       {monthNames[stat.month - 1]} {stat.year}
                     </div>
-                    <div className="flex items-center gap-1.5 text-[12px] font-bold text-primary bg-primary-light px-2.5 py-1 rounded-lg">
+                    <div className="flex items-center gap-1.5 text-[12px] font-bold text-primary bg-accent px-2.5 py-1 rounded-lg">
                       <Award size={14} /> {stat.badge}
                     </div>
                   </div>

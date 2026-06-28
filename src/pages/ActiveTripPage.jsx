@@ -156,7 +156,7 @@ export const ActiveTripPage = () => {
   if (tripCompleted) {
     return (
       <div className="h-[100dvh] bg-card flex flex-col items-center justify-center p-8 text-center">
-        <div className="w-24 h-24 rounded-full bg-primary-light flex items-center justify-center mb-6">
+        <div className="w-24 h-24 rounded-full bg-accent flex items-center justify-center mb-6">
           <CheckCircle2 size={56} className="text-success" />
         </div>
         <h1 className="text-[28px] font-bold text-text-main tracking-tight mb-2">🎉 {t('tripCompleted')}</h1>
@@ -182,7 +182,7 @@ export const ActiveTripPage = () => {
     const proofUrl = proofs[0].photo_url
     return (
       <div className="h-[100dvh] bg-card flex flex-col items-center justify-center p-8">
-        <div className="w-20 h-20 rounded-full bg-primary-light flex items-center justify-center mb-5">
+        <div className="w-20 h-20 rounded-full bg-accent flex items-center justify-center mb-5">
           <CheckCircle2 size={46} className="text-success" />
         </div>
         <h1 className="text-[24px] font-bold text-text-main text-center mb-5">{t('photoUploaded')}</h1>

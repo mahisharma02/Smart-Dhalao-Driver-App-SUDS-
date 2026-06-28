@@ -14,7 +14,7 @@ export const SplashScreen = () => {
 
   return (
     <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', gap: '20px', userSelect: 'none' }}>
-      <div style={{ width: '96px', height: '96px', borderRadius: '28px', backgroundColor: '#22C55E', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 32px rgba(34,197,94,0.3)' }}>
+      <div style={{ width: '96px', height: '96px', borderRadius: '28px', backgroundColor: '#153010', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 32px rgba(21,48,16,0.3)' }}>
         <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
           <rect x="4" y="18" width="28" height="22" rx="3" fill="white" />
           <path d="M32 24 L46 24 L46 40 L32 40 Z" fill="white" opacity="0.8" />
@@ -29,7 +29,7 @@ export const SplashScreen = () => {
       </div>
       <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
         {[0, 1, 2].map((i) => (
-          <div key={i} style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#22C55E', opacity: 0.3, animation: `pulse 1.2s ease-in-out ${i * 0.2}s infinite` }} />
+          <div key={i} style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#153010', opacity: 0.3, animation: `pulse 1.2s ease-in-out ${i * 0.2}s infinite` }} />
         ))}
       </div>
       <style>{`@keyframes pulse { 0%, 80%, 100% { opacity: 0.3; transform: scale(0.9); } 40% { opacity: 1; transform: scale(1.1); } }`}</style>

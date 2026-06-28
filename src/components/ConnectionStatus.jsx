@@ -34,7 +34,7 @@ export const ConnectionStatus = () => {
         transform: 'translateX(-50%)',
         width: '100%', maxWidth: '430px',
         zIndex: 9998,
-        backgroundColor: isOnline ? '#22C55E' : '#EF4444',
+        backgroundColor: isOnline ? '#153010' : '#EF4444',
         color: '#FFFFFF',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         gap: '8px',

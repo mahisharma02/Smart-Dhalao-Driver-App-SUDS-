@@ -2,8 +2,9 @@
 
 @theme {
   --color-primary: #153010;
-  --color-primary-light: #EAF5E8;
-  --color-primary-dark: #1B3B12;
+  --color-primary-light: #2E5C22;
+  --color-primary-dark: #1D4214;
+  --color-accent: #EEF6EC;
   --color-success: #153010;
   --color-warning: #F59E0B;
   --color-danger: #EF4444;

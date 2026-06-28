@@ -60,7 +60,7 @@ export const HistoryDetail = () => {
         {/* Status Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
           <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: data.status === 'completed' ? '#DCFCE7' : '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            {data.status === 'completed' ? <CheckCircle2 size={24} color="#22C55E" /> : <Clock size={24} color="#6B7280" />}
+            {data.status === 'completed' ? <CheckCircle2 size={24} color="#153010" /> : <Clock size={24} color="#6B7280" />}
           </div>
           <div>
             <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#1F2937', margin: 0 }}>{dhalao?.dhalao_name}</h2>
@@ -99,7 +99,7 @@ export const HistoryDetail = () => {
                 </div>
                 <div style={{ backgroundColor: '#F8F9FA', padding: '12px', borderRadius: '12px' }}>
                   <p style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: '600', margin: '0 0 4px', textTransform: 'uppercase' }}>{t('verificationStatus')}</p>
-                  <p style={{ fontSize: '14px', color: proof.verification_status === 'verified' ? '#22C55E' : '#F59E0B', fontWeight: '700', margin: 0, textTransform: 'capitalize' }}>
+                  <p style={{ fontSize: '14px', color: proof.verification_status === 'verified' ? '#153010' : '#F59E0B', fontWeight: '700', margin: 0, textTransform: 'capitalize' }}>
                     {proof.verification_status}
                   </p>
                 </div>
