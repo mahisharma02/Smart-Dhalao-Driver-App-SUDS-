@@ -20,24 +20,45 @@ export const LoginPage = () => {
     if (!email.trim() || !password.trim()) return
     setLoading(true)
     setError('')
-    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
-    if (authError) { setError(t('invalidCredentials')); setLoading(false); return }
-    const userRole = authData.user?.user_metadata?.role
-    if (userRole !== 'driver') {
-      await supabase.auth.signOut()
-      setError('Access denied: Drivers only.')
-      setLoading(false)
-      return
+    
+    // 1. Sign In
+    console.log('⏳ Calling signInWithPassword...');
+    const loginResult = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    
+    if (loginResult.error) { 
+      setError(t('invalidCredentials')); 
+      setLoading(false); 
+      return 
     }
-    const userId = authData.user?.id
-    if (!userId) { setError(t('loginError')); setLoading(false); return }
-    const { data: driver, error: driverError } = await getDriverByAuthId(userId)
-    if (driverError?.code === 'PGRST116' || !driver) {
-      await supabase.auth.signOut()
-      setError(t('noDriverProfile')); setLoading(false); return
+    
+    // 2. Fetch User
+    console.log('⏳ Calling getUser()...');
+    const { data: { user }, error: userError } = await supabase.auth.getUser()
+    
+    if (userError || !user) {
+      setError(`Failed to fetch user session.`);
+      setLoading(false);
+      return;
     }
-    if (driverError) { setError(t('loginError')); setLoading(false); return }
-    navigate('/home', { replace: true })
+    
+    // 3. Query drivers WHERE auth_user_id = user.id
+    console.log('⏳ Running driver lookup...');
+    const { data: driver, error: driverError } = await supabase
+      .from('drivers')
+      .select('*')
+      .eq('auth_user_id', user.id)
+      .maybeSingle();
+      
+    // 4. If driver exists allow login (navigate). Otherwise show error.
+    if (driver) {
+      console.log('PROFILE FETCH SUCCESS. Navigating to dashboard.');
+      navigate('/home', { replace: true })
+    } else {
+      console.error('Profile not found for this user.');
+      setError('Driver profile not found. Please contact an officer.');
+    }
+    
+    setLoading(false);
   }
 
   const inputStyle = { width: '100%', fontSize: '16px', border: '1.5px solid #E5E7EB', borderRadius: '14px', backgroundColor: '#F8F9FA', color: '#1F2937', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' }

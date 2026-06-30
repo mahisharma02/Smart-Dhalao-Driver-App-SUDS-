@@ -8,8 +8,8 @@ const supabase = createClient(supabaseUrl, supabaseAnonKey)
 async function createOfficer() {
   console.log('Creating officer account...')
   const { data, error } = await supabase.auth.signUp({
-    email: 'officer.mcd.test@gmail.com',
-    password: 'Admin@123',
+    email: 'officer@municipal.gov.in',
+    password: 'Password123!',
     options: {
       data: {
         role: 'officer',

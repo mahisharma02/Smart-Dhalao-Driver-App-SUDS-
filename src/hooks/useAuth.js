@@ -6,20 +6,26 @@ export const useAuth = () => {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const handleSession = async (sess) => {
+    const handleSession = async (sess, eventName = 'UNKNOWN') => {
+      console.log(`[useAuth] Event: ${eventName}, Session exists:`, !!sess);
+      if (sess) {
+        console.log(`[useAuth] User role:`, sess.user?.user_metadata?.role);
+      }
+      
       if (sess && sess.user?.user_metadata?.role !== 'driver') {
-        await supabase.auth.signOut()
-        setSession(null)
+        console.warn('[useAuth] User role is not driver, but leaving session intact for LoginPage to handle.');
+        setSession(sess)
       } else {
         setSession(sess)
       }
     }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
-      handleSession(session).then(() => setLoading(false))
+      handleSession(session, 'INITIAL_GET_SESSION').then(() => setLoading(false))
     })
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      handleSession(session)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      console.log(`7. Check the auth state listener (onAuthStateChange). Event: ${event}`);
+      handleSession(session, event)
     })
     return () => subscription.unsubscribe()
   }, [])

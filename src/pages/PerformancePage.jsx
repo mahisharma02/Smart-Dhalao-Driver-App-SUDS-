@@ -102,11 +102,11 @@ export const PerformancePage = () => {
             <svg className="w-full h-full transform -rotate-90" viewBox="0 0 80 80">
               <circle cx="40" cy="40" r="36" fill="transparent" stroke="#F1F5F9" strokeWidth="8" />
               <circle 
-                cx="40" cy="40" r="36" fill="transparent" stroke="#007AFF" strokeWidth="8" 
+                cx="40" cy="40" r="36" fill="transparent" stroke="currentColor" strokeWidth="8" 
                 strokeDasharray={circleCircumference}
                 strokeDashoffset={strokeDashoffset}
                 strokeLinecap="round"
-                className="transition-all duration-1000 ease-out"
+                className="text-primary transition-all duration-1000 ease-out"
               />
             </svg>
             <div className="absolute inset-0 flex items-center justify-center flex-col">
@@ -161,7 +161,7 @@ export const PerformancePage = () => {
 
                   <div className="grid grid-cols-2 gap-3 mb-4">
                     <div className="flex items-center gap-2">
-                      <CheckCircle size={16} className="text-emerald-600" />
+                      <CheckCircle size={16} className="text-primary" />
                       <div>
                         <div className="text-[11px] text-gray-500 font-semibold">{lang === 'hi' ? 'पूरा किया' : 'Completed'}</div>
                         <div className="text-[15px] font-bold text-gray-800">{stat.completed_jobs}</div>
@@ -197,7 +197,7 @@ export const PerformancePage = () => {
                     </div>
                     <div className="flex justify-between mb-3 text-[13px]">
                       <span className="text-gray-500 font-medium">{lang === 'hi' ? 'बोनस' : 'Bonus Earned'}</span>
-                      <span className="text-emerald-600 font-bold">+ ₹{stat.monthly_bonus.toLocaleString()}</span>
+                      <span className="text-primary font-bold">+ ₹{stat.monthly_bonus.toLocaleString()}</span>
                     </div>
                     <div className="flex justify-between border-t border-dashed border-gray-300 pt-2 text-[15px]">
                       <span className="text-gray-700 font-bold">{lang === 'hi' ? 'कुल वेतन' : 'Total Salary'}</span>

@@ -1,4 +1,4 @@
-import React, { useContext } from 'react'
+import React, { useContext, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppContext } from '../App'
 import { StatusBadge } from '../components/StatusBadge'
@@ -12,13 +12,11 @@ export const HomePage = () => {
   const { driver, activeAssignment, lang, setLang, t } = useContext(AppContext)
   const navigate = useNavigate()
 
-  if (!driver) return (
-    <div className="pt-20 px-6 flex items-center justify-center">
-      <LoadingSpinner message={t('loading')} />
-    </div>
-  )
+  useEffect(() => {
+    console.log('DASHBOARD MOUNTED');
+  }, []);
 
-  const firstName = driver.name?.split(' ')[0] ?? driver.full_name?.split(' ')[0] ?? 'Driver'
+  const firstName = driver?.name?.split(' ')[0] ?? driver?.full_name?.split(' ')[0] ?? 'Driver'
   const status = driver.status ?? 'offline'
   const lastSync = new Date().toLocaleTimeString(lang === 'hi' ? 'hi-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
 
