@@ -61,5 +61,6 @@ export const ProtectedRoute = ({ children }) => {
 
   // 4. Session exists AND driver profile loaded successfully.
   // Pass the resolved session, user, and driver down to the authenticated app.
+  console.log('PROTECTED ROUTE PASSED')
   return React.cloneElement(children, { session, user, driver })
 }

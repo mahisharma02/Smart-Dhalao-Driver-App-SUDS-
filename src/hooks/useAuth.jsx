@@ -9,11 +9,15 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const handleSession = async (sess) => {
+      if (sess) console.log('SESSION CREATED')
       setSession(sess)
     }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
-      handleSession(session).then(() => setLoading(false))
+      handleSession(session).then(() => {
+        console.log('AUTH CONTEXT READY')
+        setLoading(false)
+      })
     })
     
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {

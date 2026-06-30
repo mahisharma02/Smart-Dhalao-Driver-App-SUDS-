@@ -9,8 +9,12 @@ import { getGreetingKey } from '../utils/formatters'
 import { formatDistance } from '../services/DistanceCalculator'
 
 export const HomePage = () => {
-  const { driver, activeAssignment, lang, setLang, t } = useContext(AppContext)
+  const { session, user, driver, assignments, t, activeAssignment, lang, setLang } = useContext(AppContext)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    console.log('HOME MOUNTED')
+  }, [])
 
   useEffect(() => {
     console.log('DASHBOARD MOUNTED');

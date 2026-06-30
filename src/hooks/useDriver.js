@@ -8,6 +8,7 @@ export const useDriver = (authUserId) => {
 
   const fetchDriver = useCallback(async () => {
     if (!authUserId) { setDriver(null); return }
+    console.log('DRIVER PROFILE LOADING')
     setLoading(true)
     setError(null)
     const { data, error } = await getDriverByAuthId(authUserId)
@@ -15,6 +16,7 @@ export const useDriver = (authUserId) => {
       setError(error.code === 'PGRST116' ? 'NO_DRIVER_PROFILE' : error.message)
       setDriver(null)
     } else {
+      console.log('DRIVER PROFILE FOUND')
       setDriver(data)
     }
     setLoading(false)

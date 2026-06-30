@@ -27,7 +27,10 @@ export const useRealtime = (driverId, {
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'assignments', filter: `driver_id=eq.${driverId}` },
         (p) => { console.log('[RT] Assignment', p.eventType); onAssignmentChange?.(p) })
-      .subscribe((s) => console.log('[RT] Assignments:', s))
+      .subscribe((s) => {
+        console.log('[RT] Assignments:', s)
+        if (s === 'SUBSCRIBED') console.log('NOTIFICATIONS CONNECTED')
+      })
 
     // Notifications (INSERT only — updates handled in useNotifications)
     const notifChannel = supabase
