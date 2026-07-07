@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useState } from 'react'
 import { AppContext } from '../App'
 import { StatCard } from '../components/StatCard'
 import { supabase } from '../supabase/client'
-import { Wallet, Target, Briefcase, CheckCircle, TrendingUp, Award, Star, Clock, Activity, Calendar, XCircle, AlertCircle } from 'lucide-react'
+import { Wallet, Target, Briefcase, CheckCircle, TrendingUp, Award, Clock, Calendar, XCircle, AlertCircle } from 'lucide-react'
 
 const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -41,10 +41,8 @@ export const PerformancePage = () => {
   const baseSalary = driver.base_salary ?? 10000
   const bonusEarned = driver.monthly_bonus ?? 0
   const estimatedSalary = driver.total_salary ?? baseSalary
-  const rating = driver.performance_rating ?? 5.0
   const badge = driver.current_badge ?? 'Bronze Driver'
   const avgResponse = driver.average_response_time ?? 0
-  const avgDistance = driver.average_trip_distance ?? 0.0
   
   // Target Progress
   const targetJobs = 60
@@ -119,12 +117,8 @@ export const PerformancePage = () => {
         <div className="grid grid-cols-2 gap-4">
           <StatCard label={t('todayJobs')} value={todayCount} icon={<Briefcase size={18} />} accentClass="text-primary bg-accent" />
           <StatCard label={lang === 'hi' ? 'स्वीकृति दर' : 'Acceptance'} value={`${acceptanceRate}%`} icon={<TrendingUp size={18} />} accentClass="text-orange-600 bg-orange-50" />
-          
           <StatCard label={lang === 'hi' ? 'कुल जॉब्स' : 'Lifetime Jobs'} value={lifetimeCompleted} icon={<Award size={18} />} accentClass="text-purple-600 bg-purple-50" />
-          <StatCard label={lang === 'hi' ? 'रेटिंग' : 'Rating'} value={`${rating.toFixed(1)} ★`} icon={<Star size={18} />} accentClass="text-yellow-600 bg-yellow-50" />
-          
           <StatCard label={lang === 'hi' ? 'औसत समय' : 'Avg Time'} value={`${avgResponse}s`} icon={<Clock size={18} />} accentClass="text-teal-600 bg-teal-50" />
-          <StatCard label={lang === 'hi' ? 'औसत दूरी' : 'Avg Distance'} value={`${avgDistance} km`} icon={<Activity size={18} />} accentClass="text-rose-600 bg-rose-50" />
         </div>
 
         {/* Current Badge Footer */}
