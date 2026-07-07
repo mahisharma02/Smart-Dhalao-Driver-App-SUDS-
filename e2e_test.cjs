@@ -48,17 +48,16 @@ async function runTest() {
   const page = await browser.newPage();
   
   // Capture all console logs
-  page.on('console', msg => {
-    console.log(`[BROWSER CONSOLE] ${msg.type().toUpperCase()}: ${msg.text()}`);
-  });
+  page.on('console', msg => console.log(`[BROWSER CONSOLE] ${msg.type().toUpperCase()}: ${msg.text()}`));
+  
+  const DRIVER_APP_URL = 'https://drvr-app-nine.vercel.app';
+  console.log(`Navigating to ${DRIVER_APP_URL}/login ...`);
+  await page.goto(`${DRIVER_APP_URL}/login`, { waitUntil: 'networkidle0' });
 
   // Capture unhandled errors
   page.on('pageerror', error => {
     console.log(`[BROWSER ERROR] ${error.message}`);
   });
-
-  console.log('Navigating to http://localhost:5173/login ...');
-  await page.goto('http://localhost:5173/login', { waitUntil: 'domcontentloaded' });
   
   console.log('Waiting for email input...');
   await page.waitForSelector('input[type="email"]');

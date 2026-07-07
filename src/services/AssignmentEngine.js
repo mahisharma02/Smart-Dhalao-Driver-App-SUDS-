@@ -171,26 +171,63 @@ export async function submitCollectionProof({ assignmentId, driverId, dhalaoId, 
   return { data, error: null }
 }
 
-// ── Simulator (Phase 2.5 Demo) ─────────────────────────────────
+// ── Simulator (Phase 10 — Final) ──────────────────────────────
 
 export async function simulateCollectionCompleted({ assignmentId, dhalaoId, driverId, distanceKm, fillLevelBefore, proofId, dhalaoName, notificationId }) {
-  console.log('--- COLLECTION COMPLETED INITIATED ---')
-  console.log('Button Clicked')
+  console.group('🚀 [COLLECTION COMPLETED]')
+  console.log('Step 1: Button clicked')
+  console.log('  Assignment ID:', assignmentId)
+  console.log('  Driver ID:    ', driverId)
+  console.log('  Dhalao ID:    ', dhalaoId)
+  console.log('  Proof ID:     ', proofId || '(none)')
+  console.log('  Fill before:  ', fillLevelBefore + '%')
+  console.log('  Distance:     ', distanceKm, 'km')
 
-  const { error } = await supabase.rpc('complete_collection', {
+  if (!assignmentId || !driverId || !dhalaoId) {
+    const msg = `Missing required IDs — assignmentId:${assignmentId} driverId:${driverId} dhalaoId:${dhalaoId}`
+    console.error('Step 1 FAILED:', msg)
+    console.groupEnd()
+    return { error: { message: msg } }
+  }
+
+  console.log('Step 2: Calling complete_collection RPC...')
+
+  const { data, error } = await supabase.rpc('complete_collection', {
     p_assignment_id: assignmentId,
-    p_driver_id: driverId,
-    p_dhalao_id: dhalaoId,
-    p_proof_id: proofId || null
+    p_driver_id:     driverId,
+    p_dhalao_id:     dhalaoId,
+    p_proof_id:      proofId || null
   })
 
   if (error) {
-    console.error('FAILED to complete collection:', error.message)
+    console.error('Step 2 FAILED — Supabase RPC error:')
+    console.error('  code:   ', error.code)
+    console.error('  message:', error.message)
+    console.error('  details:', error.details)
+    console.error('  hint:   ', error.hint)
+    console.error('  full:   ', JSON.stringify(error, null, 2))
+    console.groupEnd()
     return { error }
   }
 
-  console.log('SUCCESS: Collection completed via backend RPC')
+  // The new function returns JSONB — check the success flag
+  const result = data
+  console.log('Step 3: RPC returned:', JSON.stringify(result, null, 2))
+
+  if (result && result.success === false) {
+    console.error('Step 3 FAILED — Backend returned error:', result.error)
+    console.groupEnd()
+    return { error: { message: result.error || 'Backend reported failure' } }
+  }
+
+  console.log('Step 4: ✅ Assignment:', assignmentId, '→ completed')
+  console.log('Step 5: ✅ Driver:    ', driverId, '→ available')
+  console.log('Step 6: ✅ Dhalao:   ', dhalaoName || dhalaoId, '→ 0%')
+  console.log('Step 7: ✅ Realtime events will propagate to all clients')
+  console.log('Step 8: ✅ Driver immediately eligible for next assignment')
   console.log('--- COLLECTION COMPLETED SUCCESSFULLY ---')
-  
-  return { data: true, error: null }
+  console.groupEnd()
+
+  return { data: result || true, error: null }
 }
+
