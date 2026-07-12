@@ -56,6 +56,16 @@ export const ActiveTripPage = () => {
   const distKm = calculateDistance(dLat, dLon, tLat, tLon)
   const fillLevel = dhalao.fill_level ?? 0
 
+  // ── Logging requirement ────────────────────────────────────
+  useEffect(() => {
+    if (activeAssignment) {
+      console.log('Assigned Dhalao:', tLat, tLon)
+      console.log('Distance:', distKm)
+      console.log('Arrival:', distKm != null && distKm <= 0.05)
+      console.log('Button Enabled:', distKm != null && distKm <= 0.05)
+    }
+  }, [tLat, tLon, distKm, activeAssignment])
+
   // ── Redirect logic ──────────────────────────────────────────
   useEffect(() => {
     if (!activeAssignment && !tripCompleted) {
@@ -84,7 +94,12 @@ export const ActiveTripPage = () => {
   }
 
   const handleArrived = async () => {
-    if (distKm == null || distKm > 0.05) {
+    if (distKm == null) {
+      setValidationError(t('gpsUnavailable', 'GPS unavailable. Please enable location or wait for signal.'))
+      setTimeout(() => setValidationError(null), 4000)
+      return
+    }
+    if (distKm > 0.05) {
       setValidationError(t('notAtDhalao'))
       setTimeout(() => setValidationError(null), 4000)
       return
@@ -96,7 +111,12 @@ export const ActiveTripPage = () => {
     const file = e.target.files?.[0]
     if (!file) return
 
-    if (distKm == null || distKm > 0.05) {
+    if (distKm == null) {
+      setValidationError(t('gpsUnavailable', 'GPS unavailable. Please enable location or wait for signal.'))
+      setTimeout(() => setValidationError(null), 4000)
+      return
+    }
+    if (distKm > 0.05) {
       setValidationError(t('notAtDhalao'))
       setTimeout(() => setValidationError(null), 4000)
       return

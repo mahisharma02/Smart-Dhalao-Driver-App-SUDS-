@@ -17,6 +17,11 @@ DROP TRIGGER IF EXISTS trg_auto_complete ON dhalaos;
 -- We keep the function but disable the trigger.
 -- complete_collection() is now the single source of truth.
 
+-- ── STEP 3b: MUST DROP old function before changing return type ───
+-- PostgreSQL error 42P13: cannot change return type of existing function
+-- Old function returns VOID; new one returns JSONB — must DROP first.
+DROP FUNCTION IF EXISTS complete_collection(uuid, uuid, uuid, uuid);
+
 -- ── STEP 4: THE DEFINITIVE complete_collection() FUNCTION ─────────
 CREATE OR REPLACE FUNCTION complete_collection(
   p_assignment_id UUID,

@@ -19,6 +19,7 @@ export function startWatching(onUpdate) {
   watchId = navigator.geolocation.watchPosition(
     (position) => {
       const { latitude, longitude, accuracy } = position.coords
+      console.log('GPS Update Received\nLatitude:', latitude, '\nLongitude:', longitude, '\nAccuracy:', accuracy, '\nTimestamp:', position.timestamp)
       latestPosition = { latitude, longitude, accuracy }
       onUpdate(latestPosition)
     },
@@ -50,16 +51,22 @@ export async function uploadLocation(driverId, position) {
   const { latitude, longitude, accuracy } = position
 
   // Upsert driver_locations
-  await supabase.from('driver_locations').upsert(
+  const { error: error1 } = await supabase.from('driver_locations').upsert(
     { driver_id: driverId, latitude, longitude, accuracy: accuracy ?? null, updated_at: new Date().toISOString() },
     { onConflict: 'driver_id' }
   )
+  if (error1) console.error('[LocationService] SQL error upserting driver_locations:', error1)
 
   // Also keep drivers.latitude/longitude in sync
-  await supabase
+  const { error: error2 } = await supabase
     .from('drivers')
     .update({ latitude, longitude })
     .eq('id', driverId)
+  if (error2) console.error('[LocationService] SQL error updating drivers:', error2)
+
+  if (!error1 && !error2) {
+    console.log('Driver saved to DB')
+  }
 }
 
 /** Get a single GPS fix (one-shot). */
