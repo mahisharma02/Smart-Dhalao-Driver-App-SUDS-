@@ -135,7 +135,6 @@ export const AssignmentPopup = ({ notification, onDismiss }) => {
           </div>
         </div>
 
-// ── Details ─────────────────────────────────────────────────────
         <div className="p-5">
           {/* Address */}
           <div className="flex gap-3 items-start mb-4">
