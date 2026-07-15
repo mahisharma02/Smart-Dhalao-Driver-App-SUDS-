@@ -66,10 +66,18 @@ jobs:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
           JAVA_HOME: ${{ env.JAVA_HOME }}
 
+      - name: Locate and Copy APK
+        run: |
+          echo "Finding all APKs in android/app/build/outputs:"
+          find android/app/build/outputs -name "*.apk"
+          
+          # Copy the debug APK to the root directory to avoid preserving directory structures
+          cp android/app/build/outputs/apk/debug/app-debug.apk ./dhalao-driver-debug.apk
+
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: dhalao-driver-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: dhalao-driver-debug.apk
           retention-days: 30
           if-no-files-found: error
