@@ -68,7 +68,7 @@ function AuthenticatedApp({ session, user, driver }) {
       {/* Global overlays */}
       <ConnectionStatus />
       {activeNotification && (
-        <AssignmentPopup assignment={activeNotification} onDismiss={dismissNotification} />
+        <AssignmentPopup notification={activeNotification} onDismiss={dismissNotification} />
       )}
 
       <Routes>
