@@ -6,6 +6,7 @@ export const getAssignmentsByDriver = async (driverId) => {
     .select(`id, status, assigned_at, accepted_at, completed_at, distance_km,
              dhalaos ( id, dhalao_name, address, latitude, longitude )`)
     .eq('driver_id', driverId)
+    .neq('status', 'pending')
     .order('assigned_at', { ascending: false })
   return { data, error }
 }

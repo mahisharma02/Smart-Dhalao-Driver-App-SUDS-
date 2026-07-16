@@ -187,10 +187,10 @@ BEGIN
   END IF;
 END $$;
 
-ALTER PUBLICATION supabase_realtime ADD TABLE assignments;
-ALTER PUBLICATION supabase_realtime ADD TABLE notifications;
-ALTER PUBLICATION supabase_realtime ADD TABLE dhalaos;
-ALTER PUBLICATION supabase_realtime ADD TABLE drivers;
+-- ALTER PUBLICATION supabase_realtime ADD TABLE assignments;
+-- ALTER PUBLICATION supabase_realtime ADD TABLE notifications;
+-- ALTER PUBLICATION supabase_realtime ADD TABLE dhalaos;
+-- ALTER PUBLICATION supabase_realtime ADD TABLE drivers;
 
 
 -- 5. Restore Necessary RLS Policies for Notifications
