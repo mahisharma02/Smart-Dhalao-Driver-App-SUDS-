@@ -75,35 +75,46 @@ export const useNotifications = (driverId) => {
           console.log('[useNotifications] Realtime Received Payload:', payload)
           const row = payload.new
           
-          if (row && row.status === 'pending') {
-            console.log('[useNotifications] Pending Assignment Found:', row.id)
+          if (row) {
+            let status = row.status
             
-            try {
-              // Fetch full assignment with dhalao details
-              const { data, error } = await supabase
-                .from('assignments')
-                .select('*, dhalaos(*)')
-                .eq('id', row.id)
-                .single()
-
-              if (error) {
-                console.error('[useNotifications] Failed to fetch full assignment details:', error.message)
-                return
-              }
-
-              if (data) {
-                console.log('[useNotifications] Popup Opened for assignment:', data.id)
-                setActiveNotification(data)
-              }
-            } catch (err) {
-              console.error('[useNotifications] Exception in Realtime handler:', err)
+            // If REPLICA IDENTITY FULL is missing on the DB, UPDATE payloads will omit the status column
+            if (status === undefined && payload.eventType === 'UPDATE') {
+              console.log('[useNotifications] Status missing in payload (Replica Identity issue). Fetching manually...')
+              const { data } = await supabase.from('assignments').select('status').eq('id', row.id).single()
+              status = data?.status
             }
-          } else if (row && row.status !== 'pending') {
-            console.log('[useNotifications] Assignment status changed to', row.status, '- Dismissing popup')
-            setActiveNotification((prev) => {
-               if (prev && prev.id === row.id) return null
-               return prev
-            })
+            
+            if (status === 'pending') {
+              console.log('[useNotifications] Pending Assignment Found:', row.id)
+              
+              try {
+                // Fetch full assignment with dhalao details
+                const { data, error } = await supabase
+                  .from('assignments')
+                  .select('*, dhalaos(*)')
+                  .eq('id', row.id)
+                  .single()
+
+                if (error) {
+                  console.error('[useNotifications] Failed to fetch full assignment details:', error.message)
+                  return
+                }
+
+                if (data) {
+                  console.log('[useNotifications] Popup Opened for assignment:', data.id)
+                  setActiveNotification(data)
+                }
+              } catch (err) {
+                console.error('[useNotifications] Exception in Realtime handler:', err)
+              }
+            } else if (status && status !== 'pending') {
+              console.log('[useNotifications] Assignment status changed to', status, '- Dismissing popup')
+              setActiveNotification((prev) => {
+                 if (prev && prev.id === row.id) return null
+                 return prev
+              })
+            }
           }
         }
       )

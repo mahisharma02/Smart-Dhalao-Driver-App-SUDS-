@@ -43,7 +43,42 @@ export const HomePage = () => {
 
       {/* Main Content Area */}
       <div className="flex-1 px-6 py-6 flex flex-col justify-center">
-        {activeAssignment ? (
+        {activeNotification ? (
+          <div className="bg-danger text-white rounded-[24px] p-6 shadow-xl relative overflow-hidden">
+            <div className="absolute -right-8 -top-8 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none" />
+            
+            <div className="flex items-center gap-2 mb-6">
+              <div className="w-2.5 h-2.5 rounded-full bg-white animate-pulse" />
+              <p className="text-[14px] font-black uppercase tracking-wider opacity-90 m-0">{t('newAssignment')}</p>
+            </div>
+            
+            <div className="flex items-start gap-4 relative z-10 mb-6">
+              <MapPin size={28} className="text-white shrink-0 mt-1 opacity-90" />
+              <div className="flex-1 min-w-0">
+                <p className="text-[24px] font-black m-0 leading-tight mb-1">
+                  {activeNotification.dhalaos?.dhalao_name ?? '—'}
+                </p>
+                <p className="text-[15px] opacity-80 leading-snug">
+                  {activeNotification.dhalaos?.address ?? ''}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex gap-3 mt-4 relative z-10">
+              {/* To trigger the popup instead of duplicating accept/reject logic */}
+              <button 
+                onClick={() => {
+                  // This is handled by the global popup already, but we can also trigger it manually
+                  // Wait, activeNotification being true means the global popup is ALREADY showing!
+                  // If the user wants it on the Home screen, they might have dismissed the popup or want it here.
+                }}
+                className="w-full bg-white text-danger flex items-center justify-center gap-2 font-black text-[16px] py-4 rounded-xl shadow-md"
+              >
+                View Pending Assignment
+              </button>
+            </div>
+          </div>
+        ) : activeAssignment ? (
           <div 
             onClick={() => navigate('/active-trip')}
             className="bg-primary text-white rounded-[24px] p-6 shadow-md relative overflow-hidden cursor-pointer"

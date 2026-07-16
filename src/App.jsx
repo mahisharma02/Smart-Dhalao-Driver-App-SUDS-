@@ -56,11 +56,13 @@ function AuthenticatedApp({ session, user, driver }) {
     lang, setLang, t,
     driverLocation,
     activeAssignment, tripCompleted, clearTripCompleted, reloadActiveAssignment,
+    activeNotification, dismissNotification,
   }), [
     session, user, driver,
     assignmentData, lang, setLang, t,
     driverLocation,
     activeAssignment, tripCompleted, clearTripCompleted, reloadActiveAssignment,
+    activeNotification, dismissNotification,
   ])
 
   return (
