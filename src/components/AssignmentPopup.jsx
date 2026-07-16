@@ -42,7 +42,11 @@ export const AssignmentPopup = ({ assignment, onDismiss }) => {
     console.log('[AssignmentPopup] Popup Displayed for assignment:', assignment.id)
 
     // Calculate remaining seconds based on assigned_at
-    const assignedTime = new Date(assignment.assigned_at).getTime()
+    // Force UTC parsing by appending Z if missing, otherwise local timezone offset causes instant expiration
+    const rawTime = assignment.assigned_at
+    const utcTime = (rawTime && !rawTime.endsWith('Z') && !rawTime.includes('+')) ? `${rawTime}Z` : rawTime
+    const assignedTime = new Date(utcTime).getTime()
+    
     const expiryTime = assignedTime + 300000 // 5 minutes
     const initialSeconds = Math.max(0, Math.floor((expiryTime - Date.now()) / 1000))
     

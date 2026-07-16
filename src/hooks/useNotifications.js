@@ -23,7 +23,11 @@ async function fetchPendingAssignment(driverId) {
     if (!data) return null
 
     // Check if it's expired locally (5 mins = 300000 ms)
-    const assignedAt = new Date(data.assigned_at).getTime()
+    // Force UTC parsing by appending Z if missing, otherwise local timezone offset causes instant expiration
+    const rawTime = data.assigned_at
+    const utcTime = (rawTime && !rawTime.endsWith('Z') && !rawTime.includes('+')) ? `${rawTime}Z` : rawTime
+    const assignedAt = new Date(utcTime).getTime()
+    
     if (Date.now() - assignedAt > 300000) {
       return null
     }
