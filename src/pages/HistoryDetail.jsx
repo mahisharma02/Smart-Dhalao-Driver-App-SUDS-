@@ -44,6 +44,23 @@ export const HistoryDetail = () => {
   const dhalao = data.dhalaos
   const proof = data.collection_proofs?.[0]
 
+  const getStatusDetails = (status) => {
+    if (!status) return { label: "Unknown", bgColor: "#F3F4F6", iconColor: "#6B7280" };
+    switch (status.toUpperCase()) {
+      case "PENDING": return { label: "Pending", bgColor: "#FEF3C7", iconColor: "#B45309" };
+      case "ACCEPTED": return { label: "Accepted", bgColor: "#DBEAFE", iconColor: "#1D4ED8" };
+      case "COMPLETED": return { label: "Completed", bgColor: "#DCFCE7", iconColor: "#153010" };
+      case "REJECTED": return { label: "Rejected", bgColor: "#FEE2E2", iconColor: "#B91C1C" };
+      case "EXPIRED": return { label: "Expired", bgColor: "#F3F4F6", iconColor: "#6B7280" };
+      case "CANCELLED": return { label: "Cancelled", bgColor: "#E5E7EB", iconColor: "#374151" };
+      default: return { label: "Unknown", bgColor: "#F3F4F6", iconColor: "#6B7280" };
+    }
+  }
+
+  const statusInfo = getStatusDetails(data.status)
+  const statusLabelKey = statusInfo.label.toLowerCase()
+  const finalStatusLabel = t && t(statusLabelKey) !== statusLabelKey ? t(statusLabelKey) : statusInfo.label
+
   return (
     <div style={{ minHeight: '100dvh', backgroundColor: '#FFFFFF', display: 'flex', flexDirection: 'column' }}>
       <div style={{ position: 'sticky', top: 0, backgroundColor: '#FFFFFF', zIndex: 10, padding: '12px', paddingTop: 'max(env(safe-area-inset-top), 12px)', borderBottom: '1px solid #F3F4F6', display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -59,12 +76,12 @@ export const HistoryDetail = () => {
       <div style={{ padding: '20px' }}>
         {/* Status Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: data.status === 'completed' ? '#DCFCE7' : '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            {data.status === 'completed' ? <CheckCircle2 size={24} color="#153010" /> : <Clock size={24} color="#6B7280" />}
+          <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: statusInfo.bgColor, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {data.status?.toUpperCase() === 'COMPLETED' ? <CheckCircle2 size={24} color={statusInfo.iconColor} /> : <Clock size={24} color={statusInfo.iconColor} />}
           </div>
           <div>
             <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#1F2937', margin: 0 }}>{dhalao?.dhalao_name}</h2>
-            <p style={{ fontSize: '14px', color: '#6B7280', margin: 0 }}>{t(data.status)}</p>
+            <p style={{ fontSize: '14px', color: '#6B7280', margin: 0 }}>{finalStatusLabel}</p>
           </div>
         </div>
 

@@ -2,27 +2,36 @@ import React from 'react'
 import { formatDate, formatTime } from '../utils/formatters'
 import { MapPin, Clock, CheckCircle } from 'lucide-react'
 
-const STATUS_COLORS = {
-  completed:   'bg-accent text-primary',
-  pending:     'bg-yellow-100 text-yellow-700',
-  accepted:    'bg-accent text-primary',
-  in_progress: 'bg-accent text-primary',
-  rejected:    'bg-red-100 text-red-700',
-  expired:     'bg-gray-100 text-gray-700',
-  cancelled:   'bg-red-100 text-red-700',
-}
-
-const STATUS_KEY_MAP = {
-  completed: 'completed', pending: 'pending', accepted: 'accepted',
-  in_progress: 'inProgress', rejected: 'rejected', expired: 'expired', cancelled: 'cancelled',
-}
+const getStatusDetails = (status) => {
+  if (!status) return { label: "Unknown", colorClass: "bg-gray-100 text-gray-600" };
+  switch (status.toUpperCase()) {
+    case "PENDING":
+      return { label: "Pending", colorClass: "bg-yellow-100 text-yellow-700" };
+    case "ACCEPTED":
+      return { label: "Accepted", colorClass: "bg-blue-100 text-blue-700" };
+    case "COMPLETED":
+      return { label: "Completed", colorClass: "bg-green-100 text-green-700" };
+    case "REJECTED":
+      return { label: "Rejected", colorClass: "bg-red-100 text-red-700" };
+    case "EXPIRED":
+      return { label: "Expired", colorClass: "bg-gray-100 text-gray-500" };
+    case "CANCELLED":
+      return { label: "Cancelled", colorClass: "bg-gray-700 text-white" };
+    default:
+      return { label: "Unknown", colorClass: "bg-gray-100 text-gray-600" };
+  }
+};
 
 export const HistoryCard = ({ assignment, t }) => {
   const { status, assigned_at, completed_at, distance_km, dhalaos } = assignment
   const dhalaoName = dhalaos?.dhalao_name ?? dhalaos?.name ?? t('na')
   const dhalaoAddress = dhalaos?.address ?? ''
-  const colorClass = STATUS_COLORS[status] ?? STATUS_COLORS.pending
-  const statusLabel = t(STATUS_KEY_MAP[status] ?? status)
+  const { label, colorClass } = getStatusDetails(status)
+  
+  // Use translation if available, fallback to label
+  const statusLabelKey = label.toLowerCase()
+  const statusLabel = t && t(statusLabelKey) !== statusLabelKey ? t(statusLabelKey) : label
+
 
   return (
     <div className="bg-card rounded-2xl border border-border shadow-sm p-4 flex flex-col gap-3">
