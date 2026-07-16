@@ -9,7 +9,7 @@ import { getGreetingKey } from '../utils/formatters'
 import { formatDistance } from '../services/DistanceCalculator'
 
 export const HomePage = () => {
-  const { session, user, driver, assignments, t, activeAssignment, lang, setLang } = useContext(AppContext)
+  const { session, user, driver, assignments, t, activeAssignment, activeNotification, lang, setLang } = useContext(AppContext)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -56,10 +56,10 @@ export const HomePage = () => {
               <MapPin size={28} className="text-white shrink-0 mt-1 opacity-90" />
               <div className="flex-1 min-w-0">
                 <p className="text-[24px] font-black m-0 leading-tight mb-1">
-                  {activeNotification.dhalaos?.dhalao_name ?? '—'}
+                  {activeNotification.assignments?.dhalaos?.dhalao_name ?? '—'}
                 </p>
                 <p className="text-[15px] opacity-80 leading-snug">
-                  {activeNotification.dhalaos?.address ?? ''}
+                  {activeNotification.assignments?.dhalaos?.address ?? ''}
                 </p>
               </div>
             </div>

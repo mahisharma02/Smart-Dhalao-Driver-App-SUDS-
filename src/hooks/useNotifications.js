@@ -2,45 +2,36 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../supabase/client'
 
 /**
- * Fetches any pending assignment for this driver on mount (handles page refresh).
+ * Fetches any pending notification for this driver on mount (handles page refresh).
  */
-async function fetchPendingAssignment(driverId) {
+async function fetchPendingNotification(driverId) {
   try {
     const { data, error } = await supabase
-      .from('assignments')
-      .select('*, dhalaos(*)')
+      .from('notifications')
+      .select('*, assignments(*, dhalaos(*))')
       .eq('driver_id', driverId)
       .eq('status', 'pending')
-      .order('assigned_at', { ascending: false })
+      .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle()
 
     if (error) {
-      console.error('[fetchPendingAssignment] Error:', error.message)
+      console.error('[AUDIT] [fetchPendingNotification] Error:', error.message)
       return null
     }
 
     if (!data) return null
 
-    // Check if it's expired locally (5 mins = 300000 ms)
-    // Force UTC parsing by appending Z if missing, otherwise local timezone offset causes instant expiration
-    const rawTime = data.assigned_at
-    const utcTime = (rawTime && !rawTime.endsWith('Z') && !rawTime.includes('+')) ? `${rawTime}Z` : rawTime
-    const assignedAt = new Date(utcTime).getTime()
-    
-    if (Date.now() - assignedAt > 300000) {
-      return null
-    }
-
+    // Return the notification (we rely on the backend to mark it expired if it timed out)
     return data
   } catch (err) {
-    console.error('[fetchPendingAssignment] Exception:', err)
+    console.error('[AUDIT] [fetchPendingNotification] Exception:', err)
     return null
   }
 }
 
 /**
- * Listens for incoming assignment dispatch via Supabase Realtime (assignments table).
+ * Listens for incoming assignment dispatch via Supabase Realtime (notifications table).
  * Returns { activeNotification, dismissNotification }
  */
 export const useNotifications = (driverId) => {
@@ -51,16 +42,16 @@ export const useNotifications = (driverId) => {
   useEffect(() => {
     if (!driverId) return
 
-    // Check for pending assignment on mount
-    fetchPendingAssignment(driverId).then((a) => {
-      if (a) {
-        console.log('[useNotifications] Found pending assignment on mount:', a.id)
-        setActiveNotification(a)
+    // Check for pending notification on mount
+    fetchPendingNotification(driverId).then((n) => {
+      if (n) {
+        console.log('[AUDIT] [useNotifications] Found pending notification on mount:', n.id)
+        setActiveNotification(n)
       }
     })
 
-    // Subscribe to new INSERTs or UPDATEs on assignments table
-    console.log(`[useNotifications] Subscribing to assignments for driver: ${driverId}`)
+    // Subscribe to new INSERTs or UPDATEs on notifications table
+    console.log(`[AUDIT] [useNotifications] Subscribing to notifications for driver: ${driverId}`)
     const channel = supabase
       .channel(`useNotifications-${driverId}`)
       .on(
@@ -68,48 +59,48 @@ export const useNotifications = (driverId) => {
         {
           event: '*', // Listen to INSERT and UPDATE
           schema: 'public',
-          table: 'assignments',
+          table: 'notifications',
           filter: `driver_id=eq.${driverId}`,
         },
         async (payload) => {
-          console.log('[useNotifications] Realtime Received Payload:', payload)
+          console.log('[AUDIT] [useNotifications] Realtime Received Payload on notifications:', payload)
           const row = payload.new
           
           if (row) {
             let status = row.status
             
-            // If REPLICA IDENTITY FULL is missing on the DB, UPDATE payloads will omit the status column
+            // Fallback just in case REPLICA IDENTITY FULL hasn't been set yet
             if (status === undefined && payload.eventType === 'UPDATE') {
-              console.log('[useNotifications] Status missing in payload (Replica Identity issue). Fetching manually...')
-              const { data } = await supabase.from('assignments').select('status').eq('id', row.id).single()
+              console.log('[AUDIT] [useNotifications] Status missing in payload. Fetching manually...')
+              const { data } = await supabase.from('notifications').select('status').eq('id', row.id).single()
               status = data?.status
             }
             
             if (status === 'pending') {
-              console.log('[useNotifications] Pending Assignment Found:', row.id)
+              console.log('[AUDIT] [useNotifications] Pending Notification Found:', row.id)
               
               try {
-                // Fetch full assignment with dhalao details
+                // Fetch full notification with assignment & dhalao details
                 const { data, error } = await supabase
-                  .from('assignments')
-                  .select('*, dhalaos(*)')
+                  .from('notifications')
+                  .select('*, assignments(*, dhalaos(*))')
                   .eq('id', row.id)
                   .single()
 
                 if (error) {
-                  console.error('[useNotifications] Failed to fetch full assignment details:', error.message)
+                  console.error('[AUDIT] [useNotifications] Failed to fetch full notification details:', error.message)
                   return
                 }
 
                 if (data) {
-                  console.log('[useNotifications] Popup Opened for assignment:', data.id)
+                  console.log('[AUDIT] [useNotifications] Popup Opened for notification:', data.id)
                   setActiveNotification(data)
                 }
               } catch (err) {
-                console.error('[useNotifications] Exception in Realtime handler:', err)
+                console.error('[AUDIT] [useNotifications] Exception in Realtime handler:', err)
               }
             } else if (status && status !== 'pending') {
-              console.log('[useNotifications] Assignment status changed to', status, '- Dismissing popup')
+              console.log('[AUDIT] [useNotifications] Notification status changed to', status, '- Dismissing popup')
               setActiveNotification((prev) => {
                  if (prev && prev.id === row.id) return null
                  return prev
@@ -119,11 +110,11 @@ export const useNotifications = (driverId) => {
         }
       )
       .subscribe((status) => {
-        console.log('[useNotifications] Realtime Connected Status:', status)
+        console.log('[AUDIT] [useNotifications] Realtime Connected Status:', status)
       })
 
     return () => {
-      console.log(`[useNotifications] Unsubscribing channel for driver: ${driverId}`)
+      console.log(`[AUDIT] [useNotifications] Unsubscribing channel for driver: ${driverId}`)
       supabase.removeChannel(channel)
     }
   }, [driverId])

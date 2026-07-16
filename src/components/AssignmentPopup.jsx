@@ -7,13 +7,14 @@ import { AlertTriangle, MapPin, X, Check } from 'lucide-react'
 
 const pad = (n) => String(n).padStart(2, '0')
 
-export const AssignmentPopup = ({ assignment, onDismiss }) => {
+export const AssignmentPopup = ({ assignment: notification, onDismiss }) => {
   const { driver, t, driverLocation } = useContext(AppContext)
   const navigate = useNavigate()
 
   const [secondsLeft, setSecondsLeft] = useState(300)
   const [acting, setActing] = useState(false)
 
+  const assignment = notification?.assignments ?? {}
   const dhalao = assignment?.dhalaos ?? {}
   
   // Real-time GPS distance calculation from browser geolocation
@@ -38,16 +39,14 @@ export const AssignmentPopup = ({ assignment, onDismiss }) => {
   const fillLevel = dhalao.fill_level ?? 0
 
   useEffect(() => {
-    if (!assignment) return
-    console.log('[AssignmentPopup] Popup Displayed for assignment:', assignment.id)
+    if (!notification) return
+    console.log('[AUDIT] [AssignmentPopup] Popup Displayed for notification:', notification.id)
 
-    // Calculate remaining seconds based on assigned_at
-    // Force UTC parsing by appending Z if missing, otherwise local timezone offset causes instant expiration
-    const rawTime = assignment.assigned_at
+    // Calculate remaining seconds based on expires_at from backend
+    const rawTime = notification.expires_at
     const utcTime = (rawTime && !rawTime.endsWith('Z') && !rawTime.includes('+')) ? `${rawTime}Z` : rawTime
-    const assignedTime = new Date(utcTime).getTime()
+    const expiryTime = new Date(utcTime).getTime()
     
-    const expiryTime = assignedTime + 300000 // 5 minutes
     const initialSeconds = Math.max(0, Math.floor((expiryTime - Date.now()) / 1000))
     
     setSecondsLeft(initialSeconds)
@@ -63,22 +62,17 @@ export const AssignmentPopup = ({ assignment, onDismiss }) => {
     }, 1000)
 
     return () => clearInterval(id)
-  }, [assignment?.id, assignment?.assigned_at])
+  }, [notification?.id, notification?.expires_at])
 
-  useEffect(() => {
-    if (secondsLeft === 0 && !acting && assignment) {
-      console.log('[AssignmentPopup] Timer hit 0, expiring assignment.')
-      handleExpire()
-    }
-  }, [secondsLeft, acting, assignment]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Removed frontend auto-expire. The backend cron handles this and emits a realtime 'expired' event.
 
   const handleAccept = useCallback(async () => {
-    if (acting || !assignment) return
-    console.log('[AssignmentPopup] Driver accepting assignment:', assignment.id)
+    if (acting || !notification) return
+    console.log('[AUDIT] [AssignmentPopup] Driver accepting notification:', notification.id)
     setActing(true)
     const { error } = await acceptAssignment(
       assignment.id,
-      null,
+      notification.id,
       driver.id,
       assignment.dhalao_id
     )
@@ -87,34 +81,23 @@ export const AssignmentPopup = ({ assignment, onDismiss }) => {
       navigate('/active-trip')
     }
     setActing(false)
-  }, [acting, assignment, driver?.id, navigate, onDismiss])
+  }, [acting, notification, assignment, driver?.id, navigate, onDismiss])
 
   const handleReject = useCallback(async () => {
-    if (acting || !assignment) return
-    console.log('[AssignmentPopup] Driver rejecting assignment:', assignment.id)
+    if (acting || !notification) return
+    console.log('[AUDIT] [AssignmentPopup] Driver rejecting notification:', notification.id)
     setActing(true)
     await rejectAssignment(
       assignment.id,
-      null,
+      notification.id,
       driver.id,
       assignment.dhalao_id
     )
     onDismiss()
     setActing(false)
-  }, [acting, assignment, driver?.id, onDismiss])
+  }, [acting, notification, assignment, driver?.id, onDismiss])
 
-  const handleExpire = useCallback(async () => {
-    if (!assignment) return
-    await expireAssignment(
-      assignment.id,
-      null,
-      driver?.id,
-      assignment.dhalao_id
-    )
-    onDismiss()
-  }, [assignment, driver?.id, onDismiss])
-
-  if (!assignment) return null
+  if (!notification || !assignment.id) return null
 
   const mins = Math.floor(secondsLeft / 60)
   const secs = secondsLeft % 60

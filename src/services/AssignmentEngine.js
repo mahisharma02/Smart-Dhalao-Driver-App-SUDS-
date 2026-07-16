@@ -25,28 +25,28 @@ export async function insertAutomationLog(status, { dhalaoName = 'Unknown', fill
 export async function acceptAssignment(assignmentId, notificationId, driverId, dhalaoId) {
   try {
     const now = new Date().toISOString()
-    console.log(`[AssignmentEngine] Accepting assignment ${assignmentId} for driver ${driverId}`)
+    console.log(`[AUDIT] [AssignmentEngine] Accepting assignment ${assignmentId} (Notif: ${notificationId}) for driver ${driverId}`)
 
     // 1. Update assignment
     const { error: aErr } = await supabase
       .from('assignments')
       .update({ status: 'accepted', accepted_at: now })
       .eq('id', assignmentId)
-    if (aErr) { console.error('[Accept] assignment:', aErr.message); return { error: aErr } }
+    if (aErr) { console.error('[AUDIT] [Accept] assignment error:', aErr.message); return { error: aErr } }
 
     // 2. Update notification
     const { error: nErr } = await supabase
       .from('notifications')
       .update({ status: 'accepted', is_read: true })
       .eq('id', notificationId)
-    if (nErr) console.error('[Accept] notification:', nErr.message)
+    if (nErr) console.error('[AUDIT] [Accept] notification error:', nErr.message)
 
     // 3. Update driver status to 'assigned'
     const { error: dErr } = await supabase
       .from('drivers')
       .update({ status: 'assigned' })
       .eq('id', driverId)
-    if (dErr) console.error('[Accept] driver:', dErr.message)
+    if (dErr) console.error('[AUDIT] [Accept] driver error:', dErr.message)
 
     // 4. Log
     await insertAutomationLog('accepted', {
@@ -54,10 +54,10 @@ export async function acceptAssignment(assignmentId, notificationId, driverId, d
       details: { accepted_at: now },
     })
 
-    console.log(`[AssignmentEngine] Assignment ACCEPTED successfully`)
+    console.log(`[AUDIT] [AssignmentEngine] Assignment ACCEPTED successfully`)
     return { error: null }
   } catch (err) {
-    console.error('[AssignmentEngine] Exception in acceptAssignment:', err)
+    console.error('[AUDIT] [AssignmentEngine] Exception in acceptAssignment:', err)
     return { error: err }
   }
 }
@@ -66,40 +66,40 @@ export async function acceptAssignment(assignmentId, notificationId, driverId, d
 
 export async function rejectAssignment(assignmentId, notificationId, driverId, dhalaoId) {
   try {
-    console.log(`[AssignmentEngine] Rejecting assignment ${assignmentId} for driver ${driverId}`);
+    console.log(`[AUDIT] [AssignmentEngine] Rejecting assignment ${assignmentId} (Notif: ${notificationId}) for driver ${driverId}`);
     
     // 1. Mark notification as rejected
-    console.log(`Updating notification...`);
+    console.log(`[AUDIT] Updating notification...`);
     const { error: nErr } = await supabase
       .from('notifications')
       .update({ status: 'rejected' })
       .eq('id', notificationId)
-    if (nErr) console.error('Notification update failed', nErr.message);
+    if (nErr) console.error('[AUDIT] Notification update failed', nErr.message);
     
     // 2. Update assignment status to rejected (required by user)
-    console.log(`Updating assignment...`);
+    console.log(`[AUDIT] Updating assignment...`);
     const { error: aErr } = await supabase
       .from('assignments')
       .update({ status: 'rejected' })
       .eq('id', assignmentId)
-    if (aErr) return console.error('Assignment update failed', aErr.message);
-    console.log(`Assignment updated`);
+    if (aErr) return console.error('[AUDIT] Assignment update failed', aErr.message);
+    console.log(`[AUDIT] Assignment updated to rejected`);
 
     // 3. Insert automation log
     await insertAutomationLog('rejected', { dhalaoId, driverId, assignmentId, notificationId })
 
     // 4. Call the reassignment RPC
-    console.log(`Calling assignNextNearestDriver()`);
+    console.log(`[AUDIT] Calling assignNextNearestDriver()`);
     const { error: rpcErr } = await supabase.rpc('assignNextNearestDriver', { p_assignment_id: assignmentId });
     if (rpcErr) {
-      console.error('Reassignment RPC failed:', rpcErr.message);
+      console.error('[AUDIT] Reassignment RPC failed:', rpcErr.message);
     } else {
-      console.log('Reassignment RPC executed successfully');
+      console.log('[AUDIT] Reassignment RPC executed successfully');
     }
 
     return { error: null }
   } catch (err) {
-    console.error('[AssignmentEngine] Exception in rejectAssignment:', err)
+    console.error('[AUDIT] [AssignmentEngine] Exception in rejectAssignment:', err)
     return { error: err }
   }
 }
@@ -108,35 +108,35 @@ export async function rejectAssignment(assignmentId, notificationId, driverId, d
 
 export async function expireAssignment(assignmentId, notificationId, driverId, dhalaoId) {
   try {
-    console.log(`[Expire] Assignment ${assignmentId} expired for Driver ${driverId}`)
+    console.log(`[AUDIT] [Expire] Assignment ${assignmentId} (Notif: ${notificationId}) expired for Driver ${driverId}`)
     
     // 1. Mark notification as expired
     const { error: nErr } = await supabase
       .from('notifications')
       .update({ status: 'expired' })
       .eq('id', notificationId)
-    if (nErr) console.error('[Expire] notification update failed', nErr.message);
+    if (nErr) console.error('[AUDIT] [Expire] notification update failed', nErr.message);
 
     // 2. Update assignment status to expired
     const { error: aErr } = await supabase
       .from('assignments')
       .update({ status: 'expired' })
       .eq('id', assignmentId)
-    if (aErr) { console.error('[Expire] assignment update failed', aErr.message); }
+    if (aErr) { console.error('[AUDIT] [Expire] assignment update failed', aErr.message); }
 
     // 3. Insert automation log
     await insertAutomationLog('expired', { dhalaoId, driverId, assignmentId, notificationId })
 
     // 4. Call the reassignment RPC without waiting
-    console.log(`[Expire] Calling assignNextNearestDriver(${assignmentId})`)
+    console.log(`[AUDIT] [Expire] Calling assignNextNearestDriver(${assignmentId})`)
     supabase.rpc('assignNextNearestDriver', { p_assignment_id: assignmentId }).then(({ error }) => {
-      if (error) console.error('[Expire] Reassignment RPC failed:', error.message)
-      else console.log('[Expire] Reassignment RPC executed successfully')
+      if (error) console.error('[AUDIT] [Expire] Reassignment RPC failed:', error.message)
+      else console.log('[AUDIT] [Expire] Reassignment RPC executed successfully')
     })
 
     return { error: null }
   } catch (err) {
-    console.error('[AssignmentEngine] Exception in expireAssignment:', err)
+    console.error('[AUDIT] [AssignmentEngine] Exception in expireAssignment:', err)
     return { error: err }
   }
 }
