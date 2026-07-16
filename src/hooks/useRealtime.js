@@ -32,14 +32,6 @@ export const useRealtime = (driverId, {
         if (s === 'SUBSCRIBED') console.log('NOTIFICATIONS CONNECTED')
       })
 
-    // Notifications (INSERT only — updates handled in useNotifications)
-    const notifChannel = supabase
-      .channel(`rt-notifications-${driverId}`)
-      .on('postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `driver_id=eq.${driverId}` },
-        (p) => { console.log('[RT] Notification INSERT'); onNotification?.(p) })
-      .subscribe()
-
     // Driver self — status changes from other sessions / DB triggers
     const driverChannel = supabase
       .channel(`rt-driver-self-${driverId}`)
@@ -48,7 +40,7 @@ export const useRealtime = (driverId, {
         (p) => { console.log('[RT] Driver update'); onDriverUpdate?.(p) })
       .subscribe()
 
-    channelsRef.current = [assignmentsChannel, notifChannel, driverChannel]
+    channelsRef.current = [assignmentsChannel, driverChannel]
 
     return () => {
       channelsRef.current.forEach((c) => supabase.removeChannel(c))

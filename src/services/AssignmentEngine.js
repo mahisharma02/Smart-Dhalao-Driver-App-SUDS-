@@ -2,14 +2,13 @@ import { supabase } from '../supabase/client'
 
 // ── Automation Log ─────────────────────────────────────────────
 
-export async function insertAutomationLog(status, { dhalaoName = 'Unknown', fillLevel = 0, driverId, distanceKm = 0, assignmentId, notificationId } = {}) {
+export async function insertAutomationLog(status, { dhalaoName = 'Unknown', fillLevel = 0, driverId, distanceKm = 0, assignmentId } = {}) {
   const { error } = await supabase.from('automation_logs').insert({
     dhalao_name: dhalaoName,
     fill_level: fillLevel,
     driver_id: driverId ?? null,
     distance_km: distanceKm,
     assignment_id: assignmentId ?? null,
-    notification_id: notificationId ?? null,
     status: status,
     created_at: new Date().toISOString(),
   })
@@ -22,7 +21,7 @@ export async function insertAutomationLog(status, { dhalaoName = 'Unknown', fill
 
 // ── Accept ─────────────────────────────────────────────────────
 
-export async function acceptAssignment(assignmentId, notificationId, driverId, dhalaoId) {
+export async function acceptAssignment(assignmentId, driverId, dhalaoId) {
   const now = new Date().toISOString()
 
   // 1. Update assignment
@@ -32,21 +31,14 @@ export async function acceptAssignment(assignmentId, notificationId, driverId, d
     .eq('id', assignmentId)
   if (aErr) { console.error('[Accept] assignment:', aErr.message); return { error: aErr } }
 
-  // 2. Update notification
-  const { error: nErr } = await supabase
-    .from('notifications')
-    .update({ status: 'accepted', is_read: true })
-    .eq('id', notificationId)
-  if (nErr) console.error('[Accept] notification:', nErr.message)
-
-  // 3. Update driver status
+  // 2. Update driver status to 'assigned' as requested
   const { error: dErr } = await supabase
     .from('drivers')
-    .update({ status: 'busy' })
+    .update({ status: 'assigned' })
     .eq('id', driverId)
   if (dErr) console.error('[Accept] driver:', dErr.message)
 
-  // 4. Log
+  // 3. Log
   await insertAutomationLog('accepted', {
     dhalaoId, driverId, assignmentId,
     details: { accepted_at: now },
@@ -57,19 +49,10 @@ export async function acceptAssignment(assignmentId, notificationId, driverId, d
 
 // ── Reject ─────────────────────────────────────────────────────
 
-export async function rejectAssignment(assignmentId, notificationId, driverId, dhalaoId) {
+export async function rejectAssignment(assignmentId, driverId, dhalaoId) {
   console.log(`Reject button clicked`);
   
-  // 1. Immediately mark notification as rejected
-  console.log(`Updating notification...`);
-  const { error: nErr } = await supabase
-    .from('notifications')
-    .update({ status: 'rejected' })
-    .eq('id', notificationId)
-  if (nErr) return console.error('Notification update failed', nErr.message);
-  console.log(`Notification updated`);
-
-  // 2. Update assignment status to rejected (required by user)
+  // 1. Update assignment status to rejected (required by user)
   console.log(`Updating assignment...`);
   const { error: aErr } = await supabase
     .from('assignments')
@@ -78,10 +61,10 @@ export async function rejectAssignment(assignmentId, notificationId, driverId, d
   if (aErr) return console.error('Assignment update failed', aErr.message);
   console.log(`Assignment updated`);
 
-  // 3. Insert automation log
+  // 2. Insert automation log
   await insertAutomationLog('rejected', { dhalaoId, driverId, assignmentId })
 
-  // 4. Call the reassignment RPC
+  // 3. Call the reassignment RPC
   console.log(`Calling assignNextNearestDriver()`);
   const { error: rpcErr } = await supabase.rpc('assignNextNearestDriver', { p_assignment_id: assignmentId });
   if (rpcErr) {
@@ -95,15 +78,15 @@ export async function rejectAssignment(assignmentId, notificationId, driverId, d
 
 // ── Expire (countdown = 0) ─────────────────────────────────────
 
-export async function expireAssignment(assignmentId, notificationId, driverId, dhalaoId) {
-  console.log(`[Expire] Notification ${notificationId} expired for assignment ${assignmentId} (Driver ${driverId})`)
+export async function expireAssignment(assignmentId, driverId, dhalaoId) {
+  console.log(`[Expire] Assignment ${assignmentId} expired for Driver ${driverId}`)
   
-  // 1. Immediately mark notification as expired
-  const { error: nErr } = await supabase
-    .from('notifications')
+  // 1. Update assignment status to expired
+  const { error: aErr } = await supabase
+    .from('assignments')
     .update({ status: 'expired' })
-    .eq('id', notificationId)
-  if (nErr) { console.error('[Expire] notification error:', nErr.message); return { error: nErr } }
+    .eq('id', assignmentId)
+  if (aErr) { console.error('[Expire] assignment update failed', aErr.message); }
 
   // 2. Insert automation log
   await insertAutomationLog('expired', { dhalaoId, driverId, assignmentId })
@@ -173,7 +156,7 @@ export async function submitCollectionProof({ assignmentId, driverId, dhalaoId, 
 
 // ── Simulator (Phase 10 — Final) ──────────────────────────────
 
-export async function simulateCollectionCompleted({ assignmentId, dhalaoId, driverId, distanceKm, fillLevelBefore, proofId, dhalaoName, notificationId }) {
+export async function simulateCollectionCompleted({ assignmentId, dhalaoId, driverId, distanceKm, fillLevelBefore, proofId, dhalaoName }) {
   console.group('🚀 [COLLECTION COMPLETED]')
   console.log('Step 1: Button clicked')
   console.log('  Assignment ID:', assignmentId)
