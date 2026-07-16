@@ -7,14 +7,14 @@ import { AlertTriangle, MapPin, X, Check } from 'lucide-react'
 
 const pad = (n) => String(n).padStart(2, '0')
 
-export const AssignmentPopup = ({ notification, onDismiss }) => {
+export const AssignmentPopup = ({ assignment, onDismiss }) => {
   const { driver, t, driverLocation } = useContext(AppContext)
   const navigate = useNavigate()
 
   const [secondsLeft, setSecondsLeft] = useState(300)
   const [acting, setActing] = useState(false)
 
-  const dhalao = notification?.dhalaos ?? {}
+  const dhalao = assignment?.dhalaos ?? {}
   
   // Real-time GPS distance calculation from browser geolocation
   const dLat = driverLocation?.latitude
@@ -25,7 +25,7 @@ export const AssignmentPopup = ({ notification, onDismiss }) => {
   const liveDist = calculateDistance(dLat, dLon, tLat, tLon)
   
   // Only fall back to DB value if it's a real positive distance (not 0).
-  const dbDist = notification?.assignments?.distance_km
+  const dbDist = assignment?.distance_km
   const dbDistValid = dbDist != null && Number(dbDist) > 0.001
   
   // Priority: live GPS → valid DB distance → null (shows "Calculating...")
@@ -38,11 +38,11 @@ export const AssignmentPopup = ({ notification, onDismiss }) => {
   const fillLevel = dhalao.fill_level ?? 0
 
   useEffect(() => {
-    if (!notification) return
-    console.log('[AssignmentPopup] Popup Displayed for notification:', notification.id)
+    if (!assignment) return
+    console.log('[AssignmentPopup] Popup Displayed for assignment:', assignment.id)
 
-    // Calculate remaining seconds based on created_at
-    const assignedTime = new Date(notification.created_at).getTime()
+    // Calculate remaining seconds based on assigned_at
+    const assignedTime = new Date(assignment.assigned_at).getTime()
     const expiryTime = assignedTime + 300000 // 5 minutes
     const initialSeconds = Math.max(0, Math.floor((expiryTime - Date.now()) / 1000))
     
@@ -59,58 +59,58 @@ export const AssignmentPopup = ({ notification, onDismiss }) => {
     }, 1000)
 
     return () => clearInterval(id)
-  }, [notification?.id, notification?.created_at])
+  }, [assignment?.id, assignment?.assigned_at])
 
   useEffect(() => {
-    if (secondsLeft === 0 && !acting && notification) {
+    if (secondsLeft === 0 && !acting && assignment) {
       console.log('[AssignmentPopup] Timer hit 0, expiring assignment.')
       handleExpire()
     }
-  }, [secondsLeft, acting, notification]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [secondsLeft, acting, assignment]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleAccept = useCallback(async () => {
-    if (acting || !notification) return
-    console.log('[AssignmentPopup] Driver accepting assignment:', notification.assignment_id)
+    if (acting || !assignment) return
+    console.log('[AssignmentPopup] Driver accepting assignment:', assignment.id)
     setActing(true)
     const { error } = await acceptAssignment(
-      notification.assignment_id,
-      notification.id,
+      assignment.id,
+      null,
       driver.id,
-      notification.dhalao_id
+      assignment.dhalao_id
     )
     if (!error) {
       onDismiss()
       navigate('/active-trip')
     }
     setActing(false)
-  }, [acting, notification, driver?.id, navigate, onDismiss])
+  }, [acting, assignment, driver?.id, navigate, onDismiss])
 
   const handleReject = useCallback(async () => {
-    if (acting || !notification) return
-    console.log('[AssignmentPopup] Driver rejecting assignment:', notification.assignment_id)
+    if (acting || !assignment) return
+    console.log('[AssignmentPopup] Driver rejecting assignment:', assignment.id)
     setActing(true)
     await rejectAssignment(
-      notification.assignment_id,
-      notification.id,
+      assignment.id,
+      null,
       driver.id,
-      notification.dhalao_id
+      assignment.dhalao_id
     )
     onDismiss()
     setActing(false)
-  }, [acting, notification, driver?.id, onDismiss])
+  }, [acting, assignment, driver?.id, onDismiss])
 
   const handleExpire = useCallback(async () => {
-    if (!notification) return
+    if (!assignment) return
     await expireAssignment(
-      notification.assignment_id,
-      notification.id,
+      assignment.id,
+      null,
       driver?.id,
-      notification.dhalao_id
+      assignment.dhalao_id
     )
     onDismiss()
-  }, [notification, driver?.id, onDismiss])
+  }, [assignment, driver?.id, onDismiss])
 
-  if (!notification) return null
+  if (!assignment) return null
 
   const mins = Math.floor(secondsLeft / 60)
   const secs = secondsLeft % 60
