@@ -39,27 +39,39 @@ function AppShell({ children }) {
 }
 
 // 🔒 Inner app (receives session, user, and driver from ProtectedRoute)
-function AuthenticatedApp({ session, user, driver }) {
-  const assignmentData = useAssignments(driver?.id)
+function AuthenticatedApp({ session, user, driver: initialDriver }) {
+  const assignmentData = useAssignments(initialDriver?.id)
   const { lang, setLang, t } = useLanguage()
-  const { location: driverLocation } = useLocation(driver?.id)
-  const { activeNotification, dismissNotification } = useNotifications(driver?.id)
-  const { activeAssignment, tripCompleted, clearTripCompleted, reload: reloadActiveAssignment } = useActiveAssignment(driver?.id)
+  const { location: driverLocation } = useLocation(initialDriver?.id)
+  const { activeNotification, dismissNotification } = useNotifications(initialDriver?.id)
+  const { activeAssignment, tripCompleted, clearTripCompleted, reload: reloadActiveAssignment } = useActiveAssignment(initialDriver?.id)
 
-  useRealtime(driver?.id, {
+  // We manage driver state locally so availability changes propagate instantly via optimistic UI
+  const { driver, setDriver } = useDriver(user?.id)
+  const effectiveDriver = driver ?? initialDriver
+
+  useRealtime(effectiveDriver?.id, {
     onAssignmentChange: () => { assignmentData.refetch(); reloadActiveAssignment() },
-    onDriverUpdate: () => {},
+    onDriverUpdate: (payload) => {
+      // Merge realtime driver updates (status, availability_mode, etc.)
+      if (payload?.new) {
+        setDriver((prev) => prev ? { ...prev, ...payload.new } : payload.new)
+      }
+    },
   })
 
   const contextValue = useMemo(() => ({
-    session, user, driver, driverLoading: false, driverError: null,
+    session, user,
+    driver: effectiveDriver,
+    setDriver,
+    driverLoading: false, driverError: null,
     assignments: assignmentData,
     lang, setLang, t,
     driverLocation,
     activeAssignment, tripCompleted, clearTripCompleted, reloadActiveAssignment,
     activeNotification, dismissNotification,
   }), [
-    session, user, driver,
+    session, user, effectiveDriver, setDriver,
     assignmentData, lang, setLang, t,
     driverLocation,
     activeAssignment, tripCompleted, clearTripCompleted, reloadActiveAssignment,
@@ -101,13 +113,13 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<SplashScreen />} />
-        
+
         <Route path="/login" element={
           <AppContext.Provider value={shellContext}>
             <LoginPage />
           </AppContext.Provider>
         } />
-        
+
         {/* All other routes require authentication via ProtectedRoute */}
         <Route path="/*" element={
           <ProtectedRoute>

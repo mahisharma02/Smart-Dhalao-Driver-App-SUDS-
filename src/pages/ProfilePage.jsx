@@ -1,11 +1,12 @@
-import React, { useContext } from 'react'
+import React, { useContext, useState } from 'react'
 import { AppContext } from '../App'
 import { ActiveTripBanner } from '../components/ActiveTripBanner'
 import { LanguageSelector } from '../components/LanguageSelector'
-import { StatusBadge } from '../components/StatusBadge'
+import { StatusBadge, AvailabilityBadge } from '../components/StatusBadge'
+import { AvailabilityToggle } from '../components/AvailabilityToggle'
 import { supabase } from '../supabase/client'
 import { useNavigate } from 'react-router-dom'
-import { User, Phone, Mail, LogOut, Globe } from 'lucide-react'
+import { User, Phone, Mail, LogOut, Globe, Activity } from 'lucide-react'
 
 const InfoRow = ({ icon: Icon, label, value }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '14px 0', borderBottom: '1px solid #F3F4F6' }}>
@@ -20,7 +21,7 @@ const InfoRow = ({ icon: Icon, label, value }) => (
 )
 
 export const ProfilePage = () => {
-  const { driver, activeAssignment, lang, setLang, t } = useContext(AppContext)
+  const { driver, activeAssignment, lang, setLang, t, setDriver } = useContext(AppContext)
   const navigate = useNavigate()
   const [logoutLoading, setLogoutLoading] = React.useState(false)
 
@@ -40,6 +41,7 @@ export const ProfilePage = () => {
   const email = driver.email ?? t('na')
   const phone = driver.phone ?? driver.phone_number ?? null
   const status = driver.status ?? 'offline'
+  const availabilityMode = driver.availability_mode ?? 'available'
 
   return (
     <div style={{ minHeight: '100dvh', backgroundColor: '#FFFFFF', paddingBottom: '90px' }}>
@@ -58,12 +60,42 @@ export const ProfilePage = () => {
         <div style={{ textAlign: 'center' }}>
           <h1 style={{ fontSize: '22px', fontWeight: '800', color: '#FFFFFF', margin: '0 0 4px', letterSpacing: '-0.3px' }}>{name}</h1>
           <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.9)', margin: '0 0 10px', fontFamily: 'monospace' }}>ID: {driver.id?.slice(0, 8).toUpperCase()}</p>
-          <StatusBadge status={status} t={t} />
+          <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <StatusBadge status={status} t={t} />
+            <AvailabilityBadge mode={availabilityMode} />
+          </div>
         </div>
       </div>
 
       <div style={{ padding: '20px 16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        
+
+        {/* ── Availability Card ──────────────────────── */}
+        <div style={{
+          backgroundColor: '#FFFFFF',
+          borderRadius: '16px',
+          padding: '18px',
+          border: '1px solid #E5E7EB',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
+            <div style={{ width: '36px', height: '36px', borderRadius: '10px', backgroundColor: '#F0FDF4', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Activity size={18} color="#153010" />
+            </div>
+            <div>
+              <p style={{ fontSize: '11px', fontWeight: '700', color: '#9CA3AF', letterSpacing: '0.08em', textTransform: 'uppercase', margin: 0 }}>
+                Availability Settings
+              </p>
+            </div>
+          </div>
+
+          <AvailabilityToggle
+            driver={driver}
+            onUpdate={(updated) => {
+              if (setDriver) setDriver(updated)
+            }}
+          />
+        </div>
+
         {/* Driver info */}
         <div style={{ backgroundColor: '#F8F9FA', borderRadius: '16px', padding: '4px 16px' }}>
           <p style={{ fontSize: '11px', fontWeight: '700', color: '#9CA3AF', letterSpacing: '0.08em', textTransform: 'uppercase', margin: '12px 0 0' }}>{t('driverInfo')}</p>
