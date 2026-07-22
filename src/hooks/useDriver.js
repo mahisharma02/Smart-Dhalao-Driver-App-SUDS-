@@ -29,14 +29,14 @@ export const useDriver = (authUserId) => {
   useEffect(() => {
     if (!authUserId) return
 
-    // We need the driverId to filter. Fetch once so we can subscribe.
     let channel = null
 
     getDriverByAuthId(authUserId).then(({ data }) => {
       if (!data?.id) return
 
+      const channelName = `driver-self-update-${data.id}-${Math.random().toString(36).substring(7)}`
       channel = supabase
-        .channel(`driver-self-update-${data.id}`)
+        .channel(channelName)
         .on(
           'postgres_changes',
           { event: 'UPDATE', schema: 'public', table: 'drivers', filter: `id=eq.${data.id}` },
@@ -45,7 +45,8 @@ export const useDriver = (authUserId) => {
             setDriver((prev) => prev ? { ...prev, ...payload.new } : payload.new)
           }
         )
-        .subscribe()
+      
+      channel.subscribe()
     })
 
     return () => {

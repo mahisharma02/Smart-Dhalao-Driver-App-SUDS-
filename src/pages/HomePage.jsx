@@ -10,8 +10,10 @@ import { cacheActiveAssignment, cacheDriverProfile } from '../services/LocalStor
 import { getAllOfflineActions } from '../services/OfflineService'
 import { isOnline } from '../services/NetworkMonitor'
 
+import { AvailabilityToggle } from '../components/AvailabilityToggle'
+
 export const HomePage = () => {
-  const { driver, activeAssignment, activeNotification, lang, setLang, t } = useContext(AppContext)
+  const { driver, activeAssignment, activeNotification, lang, setLang, t, setDriver } = useContext(AppContext)
   const navigate = useNavigate()
   const [offlineCount, setOfflineCount] = useState(0)
 
@@ -58,26 +60,15 @@ export const HomePage = () => {
           </div>
         </div>
 
-        {/* Availability shortcut — if busy/offline, show a prompt */}
-        {(availabilityMode === 'busy' || availabilityMode === 'offline') && !activeAssignment && (
-          <div
-            onClick={() => navigate('/profile')}
-            className="mt-2 rounded-[14px] p-3 flex items-center justify-between cursor-pointer border"
-            style={{
-              backgroundColor: availabilityMode === 'busy' ? '#FFFBEB' : '#FEF2F2',
-              borderColor: availabilityMode === 'busy' ? '#FDE68A' : '#FECACA',
+        {/* Availability Control Card directly on Home Page */}
+        <div className="mt-4 bg-gray-50 border border-gray-200 rounded-[18px] p-4 shadow-sm">
+          <AvailabilityToggle
+            driver={driver}
+            onUpdate={(updated) => {
+              if (setDriver) setDriver(updated)
             }}
-          >
-            <p className="text-[13px] font-semibold m-0" style={{ color: availabilityMode === 'busy' ? '#92400E' : '#991B1B' }}>
-              {availabilityMode === 'busy'
-                ? '🟡 You are set to Busy — tap to change availability'
-                : '🔴 You are Offline — tap to go Available'}
-            </p>
-            <span className="text-[12px] font-bold" style={{ color: availabilityMode === 'busy' ? '#D97706' : '#DC2626' }}>
-              Change →
-            </span>
-          </div>
-        )}
+          />
+        </div>
 
         {/* Offline Queue Quick Banner */}
         {offlineCount > 0 && (

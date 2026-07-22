@@ -85,7 +85,7 @@ export const AvailabilityToggle = ({ driver, onUpdate }) => {
     }
 
     const modeObj = MODES.find((m) => m.key === newMode)
-    showToast(`${modeObj?.emoji} Status set to ${modeObj?.label}`)
+    showToast(`You are now ${modeObj?.label}`)
 
     // Optimistic: propagate update to parent
     if (onUpdate) onUpdate({ ...driver, availability_mode: newMode })
