@@ -21,6 +21,7 @@ import { HistoryDetail } from './pages/HistoryDetail'
 import { ProfilePage } from './pages/ProfilePage'
 import { PerformancePage } from './pages/PerformancePage'
 import { ActiveTripPage } from './pages/ActiveTripPage'
+import { OfflineQueueScreen } from './pages/OfflineQueueScreen'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { supabase } from './supabase/client'
 
@@ -82,6 +83,7 @@ function AuthenticatedApp({ session, user, driver }) {
         <Route path="/history" element={<AppShell><HistoryPage /></AppShell>} />
         <Route path="/history/:id" element={<HistoryDetail />} />
         <Route path="/profile" element={<AppShell><ProfilePage /></AppShell>} />
+        <Route path="/offline-queue" element={<OfflineQueueScreen />} />
         {/* Full-screen – no BottomNav */}
         <Route path="/active-trip" element={<ActiveTripPage />} />
         <Route path="*" element={<Navigate to="/home" replace />} />

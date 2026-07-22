@@ -1,27 +1,35 @@
-import React, { useContext, useEffect } from 'react'
+import React, { useContext, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppContext } from '../App'
 import { StatusBadge } from '../components/StatusBadge'
 import { LanguageSelector } from '../components/LanguageSelector'
-import { LoadingSpinner } from '../components/LoadingSpinner'
-import { Bell, Navigation, MapPin } from 'lucide-react'
+import { Bell, Navigation, MapPin, Layers, WifiOff } from 'lucide-react'
 import { getGreetingKey } from '../utils/formatters'
 import { formatDistance } from '../services/DistanceCalculator'
+import { cacheActiveAssignment, cacheDriverProfile } from '../services/LocalStorageService'
+import { getAllOfflineActions } from '../services/OfflineService'
+import { isOnline } from '../services/NetworkMonitor'
 
 export const HomePage = () => {
-  const { session, user, driver, assignments, t, activeAssignment, activeNotification, lang, setLang } = useContext(AppContext)
+  const { driver, activeAssignment, activeNotification, lang, setLang, t } = useContext(AppContext)
   const navigate = useNavigate()
+  const [offlineCount, setOfflineCount] = useState(0)
 
   useEffect(() => {
-    console.log('HOME MOUNTED')
-  }, [])
+    if (activeAssignment) cacheActiveAssignment(activeAssignment)
+    if (driver) cacheDriverProfile(driver)
 
-  useEffect(() => {
-    console.log('DASHBOARD MOUNTED');
-  }, []);
+    const checkQueue = async () => {
+      const actions = await getAllOfflineActions()
+      setOfflineCount(actions.length)
+    }
+    checkQueue()
+    const interval = setInterval(checkQueue, 3000)
+    return () => clearInterval(interval)
+  }, [activeAssignment, driver])
 
   const firstName = driver?.name?.split(' ')[0] ?? driver?.full_name?.split(' ')[0] ?? 'Driver'
-  const status = driver.status ?? 'offline'
+  const status = driver?.status ?? 'offline'
   const lastSync = new Date().toLocaleTimeString(lang === 'hi' ? 'hi-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
 
   return (
@@ -32,13 +40,36 @@ export const HomePage = () => {
           <div>
             <p className="text-[15px] font-medium text-text-muted mb-1">{t(getGreetingKey())},</p>
             <h1 className="text-[32px] font-black text-text-main tracking-tight leading-none mb-3">{firstName} 👋</h1>
-            <StatusBadge status={status} t={t} />
+            <div className="flex items-center gap-2">
+              <StatusBadge status={status} t={t} />
+              {!isOnline() && (
+                <span className="bg-red-100 text-red-700 text-[11px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                  <WifiOff size={10} /> Offline
+                </span>
+              )}
+            </div>
           </div>
           <div className="flex flex-col items-end gap-2">
             <LanguageSelector lang={lang} setLang={setLang} />
             <span className="text-[11px] font-medium text-text-muted mt-2">{t('lastSync')} {lastSync}</span>
           </div>
         </div>
+
+        {/* Offline Queue Quick Banner if items exist */}
+        {offlineCount > 0 && (
+          <div
+            onClick={() => navigate('/offline-queue')}
+            className="mt-4 bg-amber-50 border border-amber-200 rounded-[14px] p-3 flex items-center justify-between cursor-pointer shadow-sm"
+          >
+            <div className="flex items-center gap-2 text-amber-900 font-bold text-[13px]">
+              <Layers size={16} className="text-amber-600" />
+              <span>{offlineCount} Collection(s) Pending Offline Sync</span>
+            </div>
+            <span className="bg-amber-500 text-white font-extrabold text-[11px] px-2 py-1 rounded-lg">
+              View Queue
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Main Content Area */}
@@ -65,13 +96,8 @@ export const HomePage = () => {
             </div>
 
             <div className="flex gap-3 mt-4 relative z-10">
-              {/* To trigger the popup instead of duplicating accept/reject logic */}
               <button 
-                onClick={() => {
-                  // This is handled by the global popup already, but we can also trigger it manually
-                  // Wait, activeNotification being true means the global popup is ALREADY showing!
-                  // If the user wants it on the Home screen, they might have dismissed the popup or want it here.
-                }}
+                onClick={() => {}}
                 className="w-full bg-white text-danger flex items-center justify-center gap-2 font-black text-[16px] py-4 rounded-xl shadow-md"
               >
                 View Pending Assignment

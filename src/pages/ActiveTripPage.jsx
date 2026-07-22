@@ -5,11 +5,12 @@ import L from 'leaflet'
 import { AppContext } from '../App'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { logNavigationStarted, markArrived } from '../services/AssignmentEngine'
-import { queueUpload } from '../services/OfflineUploadQueue'
+import { queueOfflineCompletion } from '../services/OfflineService'
 import { compressImage, uploadProofToStorage } from '../services/StorageService'
 import { submitCollectionProof, simulateCollectionCompleted } from '../services/AssignmentEngine'
 import { calculateDistance, formatDistance, estimateETA } from '../services/DistanceCalculator'
-import { Navigation, MapPin, ArrowLeft, CheckCircle2, Gauge, Camera, Image as ImageIcon, AlertCircle } from 'lucide-react'
+import { isOnline } from '../services/NetworkMonitor'
+import { Navigation, MapPin, ArrowLeft, CheckCircle2, Gauge, Camera, Image as ImageIcon, AlertCircle, WifiOff } from 'lucide-react'
 
 // ── Leaflet custom icons ──────────────────────────────────────
 const driverIcon = L.divIcon({
@@ -40,6 +41,7 @@ export const ActiveTripPage = () => {
   const [uploadError, setUploadError] = useState(null)
   const [validationError, setValidationError] = useState(null)
   const [navStarted, setNavStarted] = useState(false)
+  const [completedOffline, setCompletedOffline] = useState(false)
 
   const fileInputRef = useRef(null)
   const navLoggedRef = useRef(false)
@@ -56,22 +58,12 @@ export const ActiveTripPage = () => {
   const distKm = calculateDistance(dLat, dLon, tLat, tLon)
   const fillLevel = dhalao.fill_level ?? 0
 
-  // ── Logging requirement ────────────────────────────────────
-  useEffect(() => {
-    if (activeAssignment) {
-      console.log('Assigned Dhalao:', tLat, tLon)
-      console.log('Distance:', distKm)
-      console.log('Arrival:', distKm != null && distKm <= 0.05)
-      console.log('Button Enabled:', distKm != null && distKm <= 0.05)
-    }
-  }, [tLat, tLon, distKm, activeAssignment])
-
   // ── Redirect logic ──────────────────────────────────────────
   useEffect(() => {
-    if (!activeAssignment && !tripCompleted) {
+    if (!activeAssignment && !tripCompleted && !completedOffline) {
       navigate('/home', { replace: true })
     }
-  }, [activeAssignment, tripCompleted, navigate])
+  }, [activeAssignment, tripCompleted, completedOffline, navigate])
 
   useEffect(() => {
     if (!tripCompleted) return
@@ -80,13 +72,15 @@ export const ActiveTripPage = () => {
       navigate('/home', { replace: true })
     }, 5000)
     return () => clearTimeout(timer)
-  }, [tripCompleted, clearTripCompleted, navigate]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tripCompleted, clearTripCompleted, navigate])
 
   // ── Actions ────────────────────────────────────────────────
   const handleOpenNavigation = () => {
     if (!navLoggedRef.current) {
       navLoggedRef.current = true
-      logNavigationStarted(activeAssignment?.id, driver?.id, dhalao.id)
+      if (isOnline()) {
+        logNavigationStarted(activeAssignment?.id, driver?.id, dhalao.id)
+      }
       setNavStarted(true)
     }
     const url = `https://maps.google.com/maps?daddr=${tLat},${tLon}`
@@ -94,30 +88,24 @@ export const ActiveTripPage = () => {
   }
 
   const handleArrived = async () => {
-    if (distKm == null) {
-      setValidationError(t('gpsUnavailable', 'GPS unavailable. Please enable location or wait for signal.'))
+    if (distKm != null && distKm > 0.05) {
+      setValidationError(t('notAtDhalao', 'You must be within 50m of the Dhalao.'))
       setTimeout(() => setValidationError(null), 4000)
       return
     }
-    if (distKm > 0.05) {
-      setValidationError(t('notAtDhalao'))
-      setTimeout(() => setValidationError(null), 4000)
-      return
+    if (isOnline()) {
+      await markArrived(activeAssignment.id, driver.id, dhalao.id)
+    } else {
+      setNavStarted(true)
     }
-    await markArrived(activeAssignment.id, driver.id, dhalao.id)
   }
 
   const handleFileSelect = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
 
-    if (distKm == null) {
-      setValidationError(t('gpsUnavailable', 'GPS unavailable. Please enable location or wait for signal.'))
-      setTimeout(() => setValidationError(null), 4000)
-      return
-    }
-    if (distKm > 0.05) {
-      setValidationError(t('notAtDhalao'))
+    if (distKm != null && distKm > 0.05) {
+      setValidationError(t('notAtDhalao', 'You must be within 50m of the Dhalao.'))
       setTimeout(() => setValidationError(null), 4000)
       return
     }
@@ -132,21 +120,34 @@ export const ActiveTripPage = () => {
         assignmentId: activeAssignment.id,
         driverId: driver.id,
         dhalaoId: dhalao.id,
-        latitude: dLat,
-        longitude: dLon,
-        distanceFromDhalao: distKm,
+        dhalaoName: dhalao.dhalao_name,
+        latitude: dLat || 0,
+        longitude: dLon || 0,
+        distanceKm: distKm || 0,
+        fillLevelBefore: fillLevel,
+        notificationId: activeAssignment.notification_id || null,
+        afterPhotoBlob: compressedFile
       }
 
-      if (navigator.onLine) {
+      if (isOnline()) {
         const publicUrl = await uploadProofToStorage(activeAssignment.id, compressedFile)
-        await submitCollectionProof({ ...proofData, photoUrl: publicUrl })
+        await submitCollectionProof({
+          assignmentId: activeAssignment.id,
+          driverId: driver.id,
+          dhalaoId: dhalao.id,
+          photoUrl: publicUrl,
+          latitude: dLat,
+          longitude: dLon,
+          distanceFromDhalao: distKm
+        })
       } else {
-        await queueUpload(proofData, compressedFile)
-        setUploadError(t('queuedOffline'))
+        // 🔴 Queue Offline Completion
+        await queueOfflineCompletion(proofData)
+        setCompletedOffline(true)
       }
     } catch (err) {
       console.error(err)
-      setUploadError(t('uploadFailed'))
+      setUploadError(t('uploadFailed', 'Failed to save photo. Please try again.'))
     } finally {
       setIsUploading(false)
     }
@@ -155,24 +156,74 @@ export const ActiveTripPage = () => {
   const handleSimulateSensor = async () => {
     setIsUploading(true)
     setValidationError(null)
-    const { error } = await simulateCollectionCompleted({
-      assignmentId: activeAssignment.id,
-      dhalaoId: dhalao.id,
-      driverId: driver.id,
-      distanceKm: distKm,
-      fillLevelBefore: fillLevel,
-      proofId: proofs[0]?.id,
-      dhalaoName: dhalao.dhalao_name,
-      notificationId: activeAssignment.notification_id || null
-    })
-    setIsUploading(false)
-    if (error) {
-      setValidationError(error.message || t('error'))
+
+    if (isOnline()) {
+      const { error } = await simulateCollectionCompleted({
+        assignmentId: activeAssignment.id,
+        dhalaoId: dhalao.id,
+        driverId: driver.id,
+        distanceKm: distKm,
+        fillLevelBefore: fillLevel,
+        proofId: proofs[0]?.id,
+        dhalaoName: dhalao.dhalao_name,
+        notificationId: activeAssignment.notification_id || null
+      })
+      setIsUploading(false)
+      if (error) {
+        setValidationError(error.message || t('error'))
+      }
+    } else {
+      // 🔴 Complete Collection Offline
+      await queueOfflineCompletion({
+        assignmentId: activeAssignment.id,
+        driverId: driver.id,
+        dhalaoId: dhalao.id,
+        dhalaoName: dhalao.dhalao_name,
+        latitude: dLat || 0,
+        longitude: dLon || 0,
+        distanceKm: distKm || 0,
+        fillLevelBefore: fillLevel,
+        notificationId: activeAssignment.notification_id || null
+      })
+      setIsUploading(false)
+      setCompletedOffline(true)
     }
   }
 
   // ── SCREENS ────────────────────────────────────────────────
   
+  if (completedOffline) {
+    return (
+      <div className="h-[100dvh] bg-card flex flex-col items-center justify-center p-8 text-center">
+        <div className="w-24 h-24 rounded-full bg-amber-100 flex items-center justify-center mb-6">
+          <WifiOff size={52} className="text-amber-600 animate-pulse" />
+        </div>
+        <h1 className="text-[26px] font-extrabold text-text-main tracking-tight mb-2">🎉 Collection Saved Offline</h1>
+        <p className="text-[15px] text-text-muted mb-6 leading-relaxed max-w-[320px]">
+          Your collection completed proof has been saved securely on this device. It will automatically synchronize when internet returns!
+        </p>
+        
+        <div className="bg-surface rounded-[16px] border border-border p-5 w-full max-w-[320px] flex flex-col gap-3 mb-8">
+          <div className="flex justify-between items-center">
+            <span className="text-[14px] text-text-muted font-medium">Status</span>
+            <span className="text-[14px] text-amber-600 font-bold">Pending Sync ⏳</span>
+          </div>
+          <div className="flex justify-between items-center">
+            <span className="text-[14px] text-text-muted font-medium">Dhalao</span>
+            <span className="text-[14px] text-text-main font-semibold truncate max-w-[160px]">{dhalao?.dhalao_name}</span>
+          </div>
+        </div>
+
+        <button
+          onClick={() => navigate('/home', { replace: true })}
+          className="btn-primary bg-primary hover:bg-primary-dark w-full max-w-[320px] h-14 rounded-[16px] text-[16px] uppercase tracking-wide font-bold"
+        >
+          Return To Home
+        </button>
+      </div>
+    )
+  }
+
   if (tripCompleted) {
     return (
       <div className="h-[100dvh] bg-card flex flex-col items-center justify-center p-8 text-center">
@@ -247,7 +298,7 @@ export const ActiveTripPage = () => {
     )
   }
 
-  if (activeAssignment?.status === 'arrived') {
+  if (activeAssignment?.status === 'arrived' || navStarted) {
     return (
       <div className="h-[100dvh] bg-card flex flex-col p-6 pt-safe-top pt-12">
         <button onClick={() => navigate('/home')} className="w-10 h-10 rounded-xl bg-surface flex items-center justify-center mb-6 text-text-main">
@@ -264,17 +315,10 @@ export const ActiveTripPage = () => {
           </div>
         )}
         
-        {uploadError && uploadError !== t('queuedOffline') && (
+        {uploadError && (
           <div className="bg-red-50 p-4 rounded-xl text-red-700 flex gap-2 items-center mb-5">
             <AlertCircle size={20} className="shrink-0" />
             <span className="text-[14px] font-semibold">{uploadError}</span>
-          </div>
-        )}
-
-        {uploadError === t('queuedOffline') && (
-          <div className="bg-yellow-50 p-4 rounded-xl text-yellow-700 flex gap-2 items-center mb-5">
-            <AlertCircle size={20} className="shrink-0" />
-            <span className="text-[14px] font-semibold">{t('queuedOfflineDesc')}</span>
           </div>
         )}
 
@@ -310,6 +354,15 @@ export const ActiveTripPage = () => {
           >
             <ImageIcon size={24} className="text-text-muted" />
             {t('chooseGallery')}
+          </button>
+
+          <button
+            onClick={handleSimulateSensor}
+            disabled={isUploading}
+            className="btn-secondary bg-surface text-primary border-primary border w-full h-14 rounded-[16px] text-[16px] font-bold"
+          >
+            <CheckCircle2 size={20} />
+            {isOnline() ? 'Complete Collection (Sensor)' : 'Mark Collection Complete (Offline)'}
           </button>
         </div>
       </div>

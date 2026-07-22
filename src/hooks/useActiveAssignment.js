@@ -1,37 +1,57 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../supabase/client'
+import { cacheActiveAssignment, getCachedActiveAssignment, getOfflineCompletedJobs } from '../services/LocalStorageService'
+import { isOnline } from '../services/NetworkMonitor'
 
 /**
  * Fetches the driver's current accepted/arrived assignment with full dhalao & proof details.
  */
 async function fetchActiveAssignment(driverId) {
   if (!driverId) return null
-  const { data } = await supabase
-    .from('assignments')
-    .select(`
-      id, status, assigned_at, accepted_at, distance_km,
-      dhalaos ( id, dhalao_name, address, latitude, longitude, fill_level, last_emptied ),
-      collection_proofs ( id, verification_status, photo_url )
-    `)
-    .eq('driver_id', driverId)
-    .in('status', ['accepted', 'arrived'])
-    .order('accepted_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-  return data
+  if (!isOnline()) {
+    return getCachedActiveAssignment()
+  }
+
+  try {
+    const { data } = await supabase
+      .from('assignments')
+      .select(`
+        id, status, assigned_at, accepted_at, distance_km,
+        dhalaos ( id, dhalao_name, address, latitude, longitude, fill_level, last_emptied ),
+        collection_proofs ( id, verification_status, photo_url )
+      `)
+      .eq('driver_id', driverId)
+      .in('status', ['accepted', 'arrived'])
+      .order('accepted_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (data) {
+      cacheActiveAssignment(data)
+    }
+    return data || getCachedActiveAssignment()
+  } catch (err) {
+    console.warn('[useActiveAssignment] Network error, loading cached assignment:', err)
+    return getCachedActiveAssignment()
+  }
 }
 
 /**
  * Tracks the driver's active (accepted/arrived) assignment.
- * Watches dhalaos.fill_level via Realtime → triggers onTripCompleted when ≤ 20 AND proof is verified.
  */
 export const useActiveAssignment = (driverId) => {
-  const [activeAssignment, setActiveAssignment] = useState(null)
+  const [activeAssignment, setActiveAssignment] = useState(() => getCachedActiveAssignment())
   const [tripCompleted, setTripCompleted] = useState(false)
   const dhalaoChannelRef = useRef(null)
 
   const load = useCallback(async () => {
     const data = await fetchActiveAssignment(driverId)
+    // Check if job was completed offline and pending sync
+    const offlineCompleted = getOfflineCompletedJobs()
+    if (data && offlineCompleted[data.id]) {
+      // Mark as completing/unsynced in UI
+      data.completedOfflinePendingSync = true
+    }
     setActiveAssignment(data)
     setTripCompleted(false)
   }, [driverId])
@@ -42,7 +62,7 @@ export const useActiveAssignment = (driverId) => {
       supabase.removeChannel(dhalaoChannelRef.current)
       dhalaoChannelRef.current = null
     }
-    if (!dhalaoId) return
+    if (!dhalaoId || !isOnline()) return
 
     const channel = supabase
       .channel(`active-dhalao-${dhalaoId}`)
@@ -56,7 +76,6 @@ export const useActiveAssignment = (driverId) => {
         },
         (payload) => {
           const updated = payload.new
-          // Update dhalao data in our active assignment
           setActiveAssignment((prev) =>
             prev ? { ...prev, dhalaos: updated } : prev
           )
@@ -72,6 +91,8 @@ export const useActiveAssignment = (driverId) => {
     if (!driverId) return
 
     load()
+
+    if (!isOnline()) return
 
     const channel = supabase
       .channel(`active-assignment-driver-${driverId}`)
@@ -108,7 +129,7 @@ export const useActiveAssignment = (driverId) => {
 
   // Watch collection_proofs for this driver
   useEffect(() => {
-    if (!driverId) return
+    if (!driverId || !isOnline()) return
 
     const channel = supabase
       .channel(`active-proof-driver-${driverId}`)
