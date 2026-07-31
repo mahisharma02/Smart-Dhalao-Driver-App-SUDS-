@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useState } from 'react'
 import { AppContext } from '../App'
 import { StatCard } from '../components/StatCard'
 import { supabase } from '../supabase/client'
-import { Target, Briefcase, CheckCircle, TrendingUp, Award, Clock, Calendar, XCircle, AlertCircle } from 'lucide-react'
+import { CheckCircle2, Briefcase, CheckCircle, TrendingUp, Award, Clock, Calendar, XCircle, AlertCircle } from 'lucide-react'
 
 const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -40,12 +40,11 @@ export const PerformancePage = () => {
   const lifetimeCompleted = driver.lifetime_completed_jobs ?? 0
   const badge = driver.current_badge ?? 'Bronze Driver'
   const avgResponse = driver.average_response_time ?? 0
-  
-  // Target Progress
-  const targetJobs = 60
-  const targetProgress = Math.min((completedThisMonth / targetJobs) * 100, 100)
-  const circleCircumference = 2 * Math.PI * 36
-  const strokeDashoffset = circleCircumference - (targetProgress / 100) * circleCircumference
+
+  const now = new Date()
+  const currentMonth = monthNames[now.getMonth()]
+  const currentYear = now.getFullYear()
+  const lastUpdated = now.toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 
   return (
     <div className="pb-[90px] min-h-[100dvh] bg-surface">
@@ -56,32 +55,36 @@ export const PerformancePage = () => {
       </div>
 
       <div className="px-6 space-y-4 mb-6">
-        {/* Monthly Target Progress */}
-        <div className="bg-white rounded-2xl border border-border shadow-sm p-5 flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-text-muted mb-2">
-              <Target size={18} className="text-primary" />
-              <span className="text-[13px] font-bold uppercase tracking-wider">{lang === 'hi' ? 'मासिक लक्ष्य' : 'Monthly Target'}</span>
-            </div>
-            <p className="text-[24px] font-bold text-text-main leading-tight">
-              {completedThisMonth} <span className="text-[16px] font-semibold text-text-muted">/ {targetJobs} {lang === 'hi' ? 'जॉब्स' : 'Jobs'}</span>
-            </p>
-            <p className="text-[13px] font-medium text-primary mt-1">{targetProgress.toFixed(0)}% {lang === 'hi' ? 'पूरा हुआ' : 'Completed'}</p>
+        {/* Tasks Completed This Month */}
+        <div className="bg-white rounded-2xl border border-border shadow-sm p-5">
+          <div className="flex items-center gap-2 text-text-muted mb-4">
+            <CheckCircle2 size={18} className="text-primary" />
+            <span className="text-[13px] font-bold uppercase tracking-wider">
+              {lang === 'hi' ? 'इस माह पूरे किए गए कार्य' : 'Tasks Completed This Month'}
+            </span>
           </div>
-          
-          <div className="relative w-20 h-20 flex items-center justify-center shrink-0">
-            <svg className="w-full h-full transform -rotate-90" viewBox="0 0 80 80">
-              <circle cx="40" cy="40" r="36" fill="transparent" stroke="#F1F5F9" strokeWidth="8" />
-              <circle 
-                cx="40" cy="40" r="36" fill="transparent" stroke="currentColor" strokeWidth="8" 
-                strokeDasharray={circleCircumference}
-                strokeDashoffset={strokeDashoffset}
-                strokeLinecap="round"
-                className="text-primary transition-all duration-1000 ease-out"
-              />
-            </svg>
-            <div className="absolute inset-0 flex items-center justify-center flex-col">
-              <CheckCircle size={20} className="text-primary" />
+          <div className="flex items-end justify-between">
+            <div>
+              <p className="text-[12px] text-text-muted font-medium mb-0.5">
+                {lang === 'hi' ? 'कुल पूर्ण' : 'Total Completed'}
+              </p>
+              <p className="text-[36px] font-black text-text-main leading-none">
+                {completedThisMonth}
+                <span className="text-[16px] font-semibold text-text-muted ml-2">
+                  {lang === 'hi' ? 'कार्य' : 'Tasks'}
+                </span>
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-[11px] text-text-muted font-medium mb-1">
+                {lang === 'hi' ? 'यह महीना' : 'This Month'}
+              </p>
+              <p className="text-[13px] font-bold text-primary bg-accent px-2.5 py-1 rounded-lg inline-block">
+                {currentMonth} {currentYear}
+              </p>
+              <p className="text-[11px] text-text-muted mt-1.5">
+                {lang === 'hi' ? 'अंतिम अपडेट:' : 'Last updated:'} {lastUpdated}
+              </p>
             </div>
           </div>
         </div>
