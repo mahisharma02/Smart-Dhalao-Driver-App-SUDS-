@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useState } from 'react'
 import { AppContext } from '../App'
 import { StatCard } from '../components/StatCard'
 import { supabase } from '../supabase/client'
-import { Wallet, Target, Briefcase, CheckCircle, TrendingUp, Award, Clock, Calendar, XCircle, AlertCircle } from 'lucide-react'
+import { Target, Briefcase, CheckCircle, TrendingUp, Award, Clock, Calendar, XCircle, AlertCircle } from 'lucide-react'
 
 const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -38,9 +38,6 @@ export const PerformancePage = () => {
   const { todayCount, acceptanceRate } = assignments
   const completedThisMonth = driver.monthly_completed_jobs ?? 0
   const lifetimeCompleted = driver.lifetime_completed_jobs ?? 0
-  const baseSalary = driver.base_salary ?? 10000
-  const bonusEarned = driver.monthly_bonus ?? 0
-  const estimatedSalary = driver.total_salary ?? baseSalary
   const badge = driver.current_badge ?? 'Bronze Driver'
   const avgResponse = driver.average_response_time ?? 0
   
@@ -59,30 +56,6 @@ export const PerformancePage = () => {
       </div>
 
       <div className="px-6 space-y-4 mb-6">
-        {/* Earnings Card */}
-        <div className="bg-white rounded-2xl border border-border shadow-sm p-5 relative overflow-hidden">
-          <div className="absolute -right-6 -bottom-6 w-24 h-24 bg-accent rounded-full blur-2xl pointer-events-none" />
-          <div className="flex items-center gap-2 text-text-muted mb-4">
-            <Wallet size={18} className="text-success" />
-            <span className="text-[13px] font-bold uppercase tracking-wider">{lang === 'hi' ? 'मासिक कमाई' : 'Monthly Earnings'}</span>
-          </div>
-          
-          <div className="flex items-end justify-between relative z-10">
-            <div>
-              <p className="text-[12px] text-text-muted font-medium mb-0.5">{lang === 'hi' ? 'अनुमानित वेतन' : 'Estimated Salary'}</p>
-              <p className="text-[28px] font-bold text-text-main leading-none">₹{estimatedSalary.toLocaleString()}</p>
-            </div>
-            <div className="text-right">
-              <p className="text-[12px] text-text-muted font-medium mb-1 flex justify-end gap-1">
-                <span>{lang === 'hi' ? 'मूल वेतन:' : 'Base:'} ₹{baseSalary.toLocaleString()}</span>
-              </p>
-              <p className="text-[12px] font-bold text-success bg-accent px-2 py-1 rounded-md inline-block">
-                + ₹{bonusEarned.toLocaleString()} {lang === 'hi' ? 'बोनस' : 'Bonus'}
-              </p>
-            </div>
-          </div>
-        </div>
-
         {/* Monthly Target Progress */}
         <div className="bg-white rounded-2xl border border-border shadow-sm p-5 flex items-center justify-between">
           <div>
