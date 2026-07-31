@@ -1,7 +1,9 @@
 import React, { useState, useCallback } from 'react'
-import { CheckCircle2, WifiOff, Clock, Wifi } from 'lucide-react'
+import { CheckCircle2, WifiOff, Wifi } from 'lucide-react'
 import { setDriverAvailability, handleDriverGoingOffline } from '../services/driverService'
 
+// Only Available and Offline are driver-selectable.
+// Busy is set automatically by the system when a driver accepts an assignment.
 const MODES = [
   {
     key: 'available',
@@ -17,21 +19,6 @@ const MODES = [
     inactiveStyle: { backgroundColor: '#F3F4F6', color: '#9CA3AF' },
     tagColor: '#153010',
     tagBg: '#DCFCE7',
-  },
-  {
-    key: 'busy',
-    label: 'Busy',
-    emoji: '🟡',
-    icon: Clock,
-    description: 'No new assignments',
-    activeStyle: {
-      background: 'linear-gradient(135deg, #B45309 0%, #D97706 100%)',
-      color: '#FFFFFF',
-      boxShadow: '0 4px 14px rgba(180,83,9,0.35)',
-    },
-    inactiveStyle: { backgroundColor: '#F3F4F6', color: '#9CA3AF' },
-    tagColor: '#92400E',
-    tagBg: '#FEF3C7',
   },
   {
     key: 'offline',
@@ -50,10 +37,13 @@ const MODES = [
   },
 ]
 
+// Busy state display (shown in header tag when system sets driver as busy)
+const BUSY_TAG = { emoji: '🟡', label: 'Busy', tagColor: '#92400E', tagBg: '#FEF3C7' }
+
 /**
  * AvailabilityToggle
- * A 3-segment pill that lets drivers control their availability.
- * Calls setDriverAvailability RPC; handles offline auto-reassignment.
+ * A 2-segment pill (Available / Offline) for driver-controlled availability.
+ * Busy is set automatically by the system — drivers cannot select it manually.
  */
 export const AvailabilityToggle = ({ driver, onUpdate }) => {
   const currentMode = driver?.availability_mode ?? 'available'
@@ -91,8 +81,20 @@ export const AvailabilityToggle = ({ driver, onUpdate }) => {
     if (onUpdate) onUpdate({ ...driver, availability_mode: newMode })
   }, [driver, currentMode, loading, onUpdate])
 
-  const activeModeObj = MODES.find((m) => m.key === currentMode) ?? MODES[0]
+  // Determine display state — busy is a system-controlled state
+  const isBusy = currentMode === 'busy'
+  const activeModeObj = isBusy
+    ? BUSY_TAG
+    : (MODES.find((m) => m.key === currentMode) ?? MODES[0])
+
   const isAssigned = driver?.status === 'assigned'
+  const isLocked = isAssigned || isBusy
+
+  const lockMessage = isBusy
+    ? '🟡 System has set you as Busy — active assignment in progress'
+    : isAssigned
+      ? '⚠️ Active trip — mode locked during collection'
+      : activeModeObj.description
 
   return (
     <div>
@@ -103,9 +105,7 @@ export const AvailabilityToggle = ({ driver, onUpdate }) => {
             Availability
           </h3>
           <p style={{ fontSize: '12px', color: '#6B7280', margin: '2px 0 0', fontWeight: '500' }}>
-            {isAssigned
-              ? '⚠️ Active trip — mode locked during collection'
-              : activeModeObj.description}
+            {lockMessage}
           </p>
         </div>
         <span style={{
@@ -121,10 +121,10 @@ export const AvailabilityToggle = ({ driver, onUpdate }) => {
         </span>
       </div>
 
-      {/* 3-Segment Toggle */}
+      {/* 2-Segment Toggle (Available / Offline only) */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: '1fr 1fr 1fr',
+        gridTemplateColumns: '1fr 1fr',
         gap: '8px',
         backgroundColor: '#F3F4F6',
         borderRadius: '16px',
@@ -138,19 +138,19 @@ export const AvailabilityToggle = ({ driver, onUpdate }) => {
             <button
               key={mode.key}
               onClick={() => handleChange(mode.key)}
-              disabled={loading || isAssigned}
+              disabled={loading || isLocked}
               style={{
                 border: 'none',
                 borderRadius: '12px',
                 padding: '10px 8px',
-                cursor: loading || isAssigned ? 'not-allowed' : 'pointer',
+                cursor: loading || isLocked ? 'not-allowed' : 'pointer',
                 transition: 'all 0.22s cubic-bezier(0.4,0,0.2,1)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 gap: '5px',
                 fontFamily: 'inherit',
-                opacity: isAssigned && !isActive ? 0.45 : 1,
+                opacity: isLocked && !isActive ? 0.45 : 1,
                 transform: isActive ? 'scale(1.02)' : 'scale(1)',
                 ...(isActive ? mode.activeStyle : mode.inactiveStyle),
               }}
@@ -177,6 +177,24 @@ export const AvailabilityToggle = ({ driver, onUpdate }) => {
           )
         })}
       </div>
+
+      {/* Busy overlay info — shown when system-controlled busy */}
+      {isBusy && (
+        <div style={{
+          marginTop: '10px',
+          padding: '9px 12px',
+          borderRadius: '10px',
+          backgroundColor: '#FEF3C7',
+          color: '#92400E',
+          fontSize: '12px',
+          fontWeight: '600',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '7px',
+        }}>
+          🟡 You are currently on an active collection. This will change to Available automatically once complete.
+        </div>
+      )}
 
       {/* Toast confirmation */}
       {toast && (

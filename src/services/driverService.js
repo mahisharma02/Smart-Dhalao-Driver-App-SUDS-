@@ -31,7 +31,9 @@ export const updateDriverLocation = async (driverId, latitude, longitude) => {
 
 /**
  * Set driver availability_mode via DB RPC.
- * Mode: 'available' | 'busy' | 'offline'
+ * Drivers can only manually set: 'available' | 'offline'
+ * 'busy' is set automatically by the system when an assignment is accepted
+ * and cleared automatically when collection is completed.
  */
 export const setDriverAvailability = async (driverId, mode) => {
   const { data, error } = await supabase
