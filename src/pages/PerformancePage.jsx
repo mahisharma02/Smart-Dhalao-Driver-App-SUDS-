@@ -1,13 +1,12 @@
 import React, { useContext, useEffect, useState } from 'react'
 import { AppContext } from '../App'
-import { StatCard } from '../components/StatCard'
 import { supabase } from '../supabase/client'
-import { CheckCircle2, Briefcase, CheckCircle, TrendingUp, Award, Clock, Calendar, XCircle, AlertCircle } from 'lucide-react'
+import { CheckCircle2, CheckCircle, TrendingUp, Award, Calendar, XCircle, AlertCircle } from 'lucide-react'
 
 const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export const PerformancePage = () => {
-  const { driver, assignments, lang, t } = useContext(AppContext)
+  const { driver, lang, t } = useContext(AppContext)
   const [monthlyStats, setMonthlyStats] = useState([])
 
   useEffect(() => {
@@ -35,11 +34,7 @@ export const PerformancePage = () => {
 
   if (!driver) return null
 
-  const { todayCount, acceptanceRate } = assignments
   const completedThisMonth = driver.monthly_completed_jobs ?? 0
-  const lifetimeCompleted = driver.lifetime_completed_jobs ?? 0
-  const badge = driver.current_badge ?? 'Bronze Driver'
-  const avgResponse = driver.average_response_time ?? 0
 
   const now = new Date()
   const currentMonth = monthNames[now.getMonth()]
@@ -86,24 +81,6 @@ export const PerformancePage = () => {
                 {lang === 'hi' ? 'अंतिम अपडेट:' : 'Last updated:'} {lastUpdated}
               </p>
             </div>
-          </div>
-        </div>
-
-        {/* Grid Stats */}
-        <div className="grid grid-cols-2 gap-4">
-          <StatCard label={t('todayJobs')} value={todayCount} icon={<Briefcase size={18} />} accentClass="text-primary bg-accent" />
-          <StatCard label={lang === 'hi' ? 'स्वीकृति दर' : 'Acceptance'} value={`${acceptanceRate}%`} icon={<TrendingUp size={18} />} accentClass="text-orange-600 bg-orange-50" />
-          <StatCard label={lang === 'hi' ? 'कुल जॉब्स' : 'Lifetime Jobs'} value={lifetimeCompleted} icon={<Award size={18} />} accentClass="text-purple-600 bg-purple-50" />
-          <StatCard label={lang === 'hi' ? 'औसत समय' : 'Avg Time'} value={`${avgResponse}s`} icon={<Clock size={18} />} accentClass="text-teal-600 bg-teal-50" />
-        </div>
-
-        {/* Current Badge Footer */}
-        <div className="bg-card rounded-2xl border border-border shadow-sm p-5 space-y-3 mt-2">
-          <div className="flex justify-between items-center">
-            <span className="text-[13px] font-medium text-text-muted">{lang === 'hi' ? 'वर्तमान बैज' : 'Current Badge'}</span>
-            <span className="text-[13px] font-bold text-primary flex items-center gap-1.5 bg-accent px-2.5 py-1 rounded-lg">
-              <Award size={14} /> {badge}
-            </span>
           </div>
         </div>
 
