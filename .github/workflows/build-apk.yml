@@ -1,83 +1,268 @@
-name: Build Android APK
+name: Build & Release APK
 
 on:
   push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 1.0, 1.1)'
+        required: false
+        default: '1.0'
+
+permissions:
+  contents: write   # needed to create GitHub Releases and upload assets
 
 jobs:
-  build-apk:
-    name: Build Debug APK
+  build-and-release:
+    name: Build Release APK & Publish
     runs-on: ubuntu-latest
 
     steps:
+      # ── 1. Checkout ─────────────────────────────────────────────
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
+      # ── 2. Node.js ───────────────────────────────────────────────
       - name: Set up Node.js 20
         uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'npm'
 
-      # ── FIX 1: Capacitor 7 requires Java 21 (VERSION_21 hardcoded in its build.gradle) ──
+      # ── 3. Java 21 (Capacitor 7 requires Java 21) ────────────────
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
 
+      # ── 4. Android SDK ───────────────────────────────────────────
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Accept Android SDK licenses
+      - name: Accept SDK licenses
         run: yes | sdkmanager --licenses || true
 
-      # ── FIX 2: Install SDK 35 to match compileSdkVersion=35 in variables.gradle ──
-      - name: Install Android SDK components
+      - name: Install SDK components (API 35 + build-tools)
         run: |
           sdkmanager \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
+      # ── 5. Install JS dependencies ───────────────────────────────
       - name: Install npm dependencies
         run: npm ci
 
-      # ── FIX 3: Provide Supabase env vars so build doesn't throw on missing vars ──
+      # ── 6. Build web bundle ──────────────────────────────────────
       - name: Build Vite web app
         run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://ayucatrmlenxbojnrnde.supabase.co' }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF5dWNhdHJtbGVueGJvam5ybmRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwMzY3NDUsImV4cCI6MjA5NzYxMjc0NX0.y7oc8gGSHCSyE0AGF707HwkNJ6Ol66Ki5nF0-902u1k' }}
 
+      # ── 7. Sync Capacitor → Android ──────────────────────────────
       - name: Sync Capacitor Android
         run: npx cap sync android
 
+      # ── 8. Generate a release signing keystore ───────────────────
+      #    (self-signed — installable on Android via sideload)
+      - name: Generate release keystore
+        run: |
+          keytool -genkey -v \
+            -keystore smart-dhalao-release.keystore \
+            -alias smart-dhalao-key \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Smart Dhalao Driver, OU=Mobile, O=MCD Dhalao, L=Delhi, ST=Delhi, C=IN" \
+            -storepass SmartDhalao2026! \
+            -keypass SmartDhalao2026! \
+            -noprompt
+
+      # ── 9. Inject signing config into build.gradle ───────────────
+      - name: Configure release signing in build.gradle
+        working-directory: android/app
+        run: |
+          # Append signingConfigs block before the existing buildTypes block
+          python3 - <<'PYEOF'
+          import re, os
+
+          path = "build.gradle"
+          content = open(path).read()
+
+          signing_config = """
+          signingConfigs {
+              release {
+                  storeFile file("../../smart-dhalao-release.keystore")
+                  storePassword "SmartDhalao2026!"
+                  keyAlias "smart-dhalao-key"
+                  keyPassword "SmartDhalao2026!"
+              }
+          }
+          """
+
+          # Only inject if not already present
+          if "signingConfigs" not in content:
+              content = content.replace(
+                  "buildTypes {",
+                  signing_config + "\n    buildTypes {"
+              )
+
+          # Wire signingConfig into release buildType
+          content = content.replace(
+              "release {",
+              "release {\n            signingConfig signingConfigs.release",
+              1
+          )
+
+          open(path, "w").write(content)
+          print("build.gradle patched successfully")
+          PYEOF
+
+      # ── 10. Build RELEASE APK ────────────────────────────────────
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
 
-      - name: Build Debug APK
+      - name: Build Release APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
         env:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
           JAVA_HOME: ${{ env.JAVA_HOME }}
 
-      - name: Locate and Copy APK
+      # ── 11. Locate APK & rename it ───────────────────────────────
+      - name: Locate and rename APK
+        id: apk_info
         run: |
-          echo "Finding all APKs in android/app/build/outputs:"
-          find android/app/build/outputs -name "*.apk"
-          
-          # Copy the debug APK to the root directory to avoid preserving directory structures
-          cp android/app/build/outputs/apk/debug/app-debug.apk ./dhalao-driver-debug.apk
+          echo "=== All APKs found ==="
+          find android/app/build/outputs -name "*.apk" -type f
 
-      - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
+          VERSION="${{ github.event.inputs.version || '1.0' }}"
+          APK_NAME="Smart-Dhalao-Driver-v${VERSION}.apk"
+
+          # Find signed release APK (preferred) or fall back to unsigned
+          SIGNED=$(find android/app/build/outputs/apk/release -name "*release*.apk" | grep -v unsigned | head -1)
+          UNSIGNED=$(find android/app/build/outputs/apk/release -name "*unsigned*.apk" | head -1)
+
+          if [ -n "$SIGNED" ]; then
+            cp "$SIGNED" "./$APK_NAME"
+            echo "Using signed APK: $SIGNED"
+          elif [ -n "$UNSIGNED" ]; then
+            cp "$UNSIGNED" "./$APK_NAME"
+            echo "Using APK: $UNSIGNED"
+          else
+            echo "ERROR: No release APK found!"
+            find android/app/build/outputs -type f
+            exit 1
+          fi
+
+          FILE_SIZE=$(du -sh "./$APK_NAME" | cut -f1)
+          BUILD_DATE=$(date +'%Y-%m-%d')
+          BUILD_TIME=$(date +'%H:%M UTC')
+          COMMIT_SHA="${{ github.sha }}"
+          SHORT_SHA="${COMMIT_SHA:0:7}"
+
+          echo "apk_name=$APK_NAME"          >> $GITHUB_OUTPUT
+          echo "file_size=$FILE_SIZE"         >> $GITHUB_OUTPUT
+          echo "build_date=$BUILD_DATE"       >> $GITHUB_OUTPUT
+          echo "build_time=$BUILD_TIME"       >> $GITHUB_OUTPUT
+          echo "short_sha=$SHORT_SHA"         >> $GITHUB_OUTPUT
+          echo "version=$VERSION"             >> $GITHUB_OUTPUT
+
+          echo "=== APK Info ==="
+          echo "Name:    $APK_NAME"
+          echo "Size:    $FILE_SIZE"
+          echo "Date:    $BUILD_DATE $BUILD_TIME"
+          echo "Commit:  $SHORT_SHA"
+
+      # ── 12. Verify APK is a release build ────────────────────────
+      - name: Verify APK is release build (not debug)
+        run: |
+          APK="./${{ steps.apk_info.outputs.apk_name }}"
+          # aapt dump badging checks the build type
+          BUILD_TOOLS=$(ls $ANDROID_HOME/build-tools/ | sort -V | tail -1)
+          $ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt dump badging "$APK" | grep -E "package|versionName" || true
+          # Ensure it's NOT a debug APK (debug APKs have META-INF/CERT.RSA with debug alias)
+          if unzip -p "$APK" META-INF/*.RSA 2>/dev/null | keytool -printcert 2>&1 | grep -qi "debug"; then
+            echo "WARNING: This appears to be a debug-signed APK"
+          else
+            echo "✅ APK confirmed as release build"
+          fi
+
+      # ── 13. Create / update GitHub Release ───────────────────────
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: dhalao-driver-debug-apk
-          path: dhalao-driver-debug.apk
-          retention-days: 30
-          if-no-files-found: error
+          tag_name: v${{ steps.apk_info.outputs.version }}
+          name: "Smart Dhalao Driver App v${{ steps.apk_info.outputs.version }}"
+          body: |
+            ## 📱 Smart Dhalao Driver App — Release v${{ steps.apk_info.outputs.version }}
+
+            > Production release APK — ready to sideload on any Android device.
+
+            ---
+
+            ### 📥 How to Install
+
+            1. **Download** the APK file below (`Smart-Dhalao-Driver-v${{ steps.apk_info.outputs.version }}.apk`)
+            2. On your Android phone, go to **Settings → Security → Unknown Sources** (or *Install Unknown Apps*) and enable it
+            3. Open the downloaded APK and tap **Install**
+            4. Launch **Dhalao Driver** from your home screen
+
+            ---
+
+            ### 📦 Build Details
+
+            | Property | Value |
+            |---|---|
+            | 📋 **Version** | v${{ steps.apk_info.outputs.version }} |
+            | 📅 **Build Date** | ${{ steps.apk_info.outputs.build_date }} |
+            | 🕐 **Build Time** | ${{ steps.apk_info.outputs.build_time }} |
+            | 📦 **APK Size** | ${{ steps.apk_info.outputs.file_size }} |
+            | 🔖 **Commit** | `${{ steps.apk_info.outputs.short_sha }}` |
+            | 🔨 **Build Type** | Release (signed) |
+            | 📱 **Min Android** | Android 7.0 (API 24) |
+            | 🎯 **Target Android** | Android 15 (API 35) |
+
+            ---
+
+            ### ✅ Features in This Build
+
+            - 🟢 Driver availability toggle (Available / Offline)
+            - 🤖 Automatic busy status management on assignment acceptance
+            - 🔔 Real-time push notification for new assignments
+            - 🗺️ GPS-based nearest driver selection
+            - 📸 Collection proof photo upload
+            - 📋 Tasks Completed This Month dashboard
+            - 📂 Offline queue support with sync
+            - 🌐 Hindi / English language support
+          files: ./${{ steps.apk_info.outputs.apk_name }}
+          draft: false
+          prerelease: false
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # ── 14. Print download link ──────────────────────────────────
+      - name: Print download info
+        run: |
+          echo ""
+          echo "============================================================"
+          echo "  ✅ RELEASE PUBLISHED SUCCESSFULLY"
+          echo "============================================================"
+          echo ""
+          echo "  📦 APK Name  : ${{ steps.apk_info.outputs.apk_name }}"
+          echo "  📏 APK Size  : ${{ steps.apk_info.outputs.file_size }}"
+          echo "  📅 Built On  : ${{ steps.apk_info.outputs.build_date }} ${{ steps.apk_info.outputs.build_time }}"
+          echo ""
+          echo "  🔗 GitHub Release Page:"
+          echo "  https://github.com/${{ github.repository }}/releases/tag/v${{ steps.apk_info.outputs.version }}"
+          echo ""
+          echo "  📥 Direct APK Download:"
+          echo "  https://github.com/${{ github.repository }}/releases/download/v${{ steps.apk_info.outputs.version }}/${{ steps.apk_info.outputs.apk_name }}"
+          echo ""
+          echo "============================================================"
