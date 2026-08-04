@@ -1,4 +1,4 @@
-name: Build & Release APK
+name: Build and Release APK
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version tag (e.g. 1.0)'
+        description: 'Release version (e.g. 1.0)'
         required: false
         default: '1.0'
 
@@ -15,220 +15,199 @@ permissions:
 
 jobs:
   build-and-release:
-    name: Build Release APK & Publish
+    name: Build Release APK and Publish
     runs-on: ubuntu-latest
 
     steps:
-      # ── 1. Checkout ──────────────────────────────────────────────
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # ── 2. Node.js ───────────────────────────────────────────────
       - name: Set up Node.js 20
         uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'npm'
 
-      # ── 3. Java 21 (Capacitor 7 requires Java 21) ────────────────
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
 
-      # ── 4. Android SDK ───────────────────────────────────────────
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
       - name: Accept SDK licenses
         run: yes | sdkmanager --licenses || true
 
-      - name: Install SDK 35 + build-tools
-        run: |
-          sdkmanager \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+      - name: Install Android SDK 35 and build-tools
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      # ── 5. Install JS dependencies ───────────────────────────────
       - name: Install npm dependencies
         run: npm ci
 
-      # ── 6. Build Vite web bundle ─────────────────────────────────
-      - name: Build web app
+      - name: Build Vite web app
         run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://ayucatrmlenxbojnrnde.supabase.co' }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF5dWNhdHJtbGVueGJvam5ybmRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwMzY3NDUsImV4cCI6MjA5NzYxMjc0NX0.y7oc8gGSHCSyE0AGF707HwkNJ6Ol66Ki5nF0-902u1k' }}
 
-      # ── 7. Sync Capacitor assets into Android project ────────────
-      - name: Sync Capacitor
+      - name: Sync Capacitor assets to Android
         run: npx cap sync android
 
-      # ── 8. Inject signing config into app/build.gradle ──────────
-      #    Creates a self-signed release keystore and wires it into
-      #    the Gradle build so assembleRelease produces a signed APK.
       - name: Generate release keystore
         run: |
           keytool -genkey -v \
-            -keystore "${{ github.workspace }}/smart-dhalao-release.keystore" \
+            -keystore release.keystore \
             -alias smart-dhalao-key \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
+            -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Smart Dhalao, OU=Driver, O=MCD, L=Delhi, ST=Delhi, C=IN" \
             -storepass SmartDhalao2026 \
             -keypass SmartDhalao2026 \
             -noprompt
 
-      - name: Patch app/build.gradle with signing config
+      - name: Inject signing config into app build.gradle
         run: |
-          GRADLE_FILE="android/app/build.gradle"
-          KEYSTORE_PATH="${{ github.workspace }}/smart-dhalao-release.keystore"
-
-          # Build the signing config block to insert
-          SIGNING_BLOCK="    signingConfigs {\n        release {\n            storeFile file('${KEYSTORE_PATH}')\n            storePassword 'SmartDhalao2026'\n            keyAlias 'smart-dhalao-key'\n            keyPassword 'SmartDhalao2026'\n        }\n    }\n"
-
-          # Insert signingConfigs before buildTypes (only if not already present)
-          if ! grep -q "signingConfigs" "$GRADLE_FILE"; then
-            sed -i "s/    buildTypes {/${SIGNING_BLOCK}    buildTypes {/" "$GRADLE_FILE"
+          KEYSTORE="$GITHUB_WORKSPACE/release.keystore"
+          FILE="android/app/build.gradle"
+          if ! grep -q "signingConfigs" "$FILE"; then
+            sed -i "s/    buildTypes {/    signingConfigs {\n        release {\n            storeFile file('${KEYSTORE}')\n            storePassword 'SmartDhalao2026'\n            keyAlias 'smart-dhalao-key'\n            keyPassword 'SmartDhalao2026'\n        }\n    }\n    buildTypes {/" "$FILE"
+            sed -i "/release {/a\\            signingConfig signingConfigs.release" "$FILE"
           fi
 
-          # Wire signingConfig into the release buildType
-          if ! grep -q "signingConfig signingConfigs.release" "$GRADLE_FILE"; then
-            sed -i "/release {/a\            signingConfig signingConfigs.release" "$GRADLE_FILE"
-          fi
-
-          echo "=== Patched build.gradle ==="
-          cat "$GRADLE_FILE"
-
-      # ── 9. Build signed release APK ──────────────────────────────
       - name: Make gradlew executable
         run: chmod +x android/gradlew
 
       - name: Build release APK
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon --stacktrace
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
-          JAVA_HOME: ${{ env.JAVA_HOME }}
 
-      # ── 10. Locate, rename, and capture APK metadata ─────────────
-      - name: Locate and rename APK
+      - name: Find and rename APK
         id: apk
         run: |
-          echo "=== All APKs found ==="
-          find android/app/build/outputs/apk -name "*.apk" -type f
-
           VERSION="${{ github.event.inputs.version || '1.0' }}"
           APK_NAME="Smart-Dhalao-Driver-v${VERSION}.apk"
+          echo "Looking for release APKs..."
+          find android/app/build/outputs/apk -name "*.apk" -type f
+          SRC=$(find android/app/build/outputs/apk/release -name "*.apk" ! -name "*unsigned*" | head -1)
+          if [ -z "$SRC" ]; then
+            SRC=$(find android/app/build/outputs/apk/release -name "*.apk" | head -1)
+          fi
+          if [ -z "$SRC" ]; then
+            echo "ERROR: No APK found"; exit 1
+          fi
+          cp "$SRC" "./$APK_NAME"
+          SIZE=$(du -sh "./$APK_NAME" | cut -f1)
+          DATE=$(date -u +'%Y-%m-%d')
+          TIME=$(date -u +'%H:%M UTC')
+          SHORT="${GITHUB_SHA:0:7}"
+          echo "apk_name=$APK_NAME"   >> $GITHUB_OUTPUT
+          echo "file_size=$SIZE"      >> $GITHUB_OUTPUT
+          echo "build_date=$DATE"     >> $GITHUB_OUTPUT
+          echo "build_time=$TIME"     >> $GITHUB_OUTPUT
+          echo "short_sha=$SHORT"     >> $GITHUB_OUTPUT
+          echo "version=$VERSION"     >> $GITHUB_OUTPUT
+          echo "APK ready: $APK_NAME ($SIZE)"
 
-          # Prefer the non-unsigned APK (i.e., the signed one)
-          SIGNED=$(find android/app/build/outputs/apk/release -name "*.apk" ! -name "*unsigned*" | head -1)
-          FALLBACK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -1)
-          SOURCE_APK="${SIGNED:-$FALLBACK}"
+      - name: Remove existing release tag if present
+        run: git push origin :refs/tags/v${{ steps.apk.outputs.version }} 2>/dev/null || true
 
-          if [ -z "$SOURCE_APK" ]; then
-            echo "ERROR: No release APK found!"
-            exit 1
+      - name: Create GitHub Release and upload APK
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.apk.outputs.version }}
+          APK_NAME: ${{ steps.apk.outputs.apk_name }}
+          BUILD_DATE: ${{ steps.apk.outputs.build_date }}
+          BUILD_TIME: ${{ steps.apk.outputs.build_time }}
+          FILE_SIZE: ${{ steps.apk.outputs.file_size }}
+          SHORT_SHA: ${{ steps.apk.outputs.short_sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Delete any existing release with this tag
+          EXISTING=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN" \
+            "https://api.github.com/repos/$REPO/releases/tags/v$VERSION" \
+            | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('id',''))" 2>/dev/null || true)
+          if [ -n "$EXISTING" ]; then
+            curl -s -X DELETE -H "Authorization: Bearer $GITHUB_TOKEN" \
+              "https://api.github.com/repos/$REPO/releases/$EXISTING"
           fi
 
-          cp "$SOURCE_APK" "./$APK_NAME"
+          # Write release body to a temp file to avoid quoting nightmares
+          cat > /tmp/release_body.md << BODYEOF
+          ## Smart Dhalao Driver App v${VERSION}
 
-          FILE_SIZE=$(du -sh "./$APK_NAME" | cut -f1)
-          BUILD_DATE=$(date -u +'%Y-%m-%d')
-          BUILD_TIME=$(date -u +'%H:%M UTC')
-          SHORT_SHA="${GITHUB_SHA:0:7}"
+          Production release APK - ready to sideload on any Android device.
 
-          echo "apk_name=$APK_NAME"       >> $GITHUB_OUTPUT
-          echo "file_size=$FILE_SIZE"     >> $GITHUB_OUTPUT
-          echo "build_date=$BUILD_DATE"   >> $GITHUB_OUTPUT
-          echo "build_time=$BUILD_TIME"   >> $GITHUB_OUTPUT
-          echo "short_sha=$SHORT_SHA"     >> $GITHUB_OUTPUT
-          echo "version=$VERSION"         >> $GITHUB_OUTPUT
+          ### How to Install
+          1. Download the APK file below
+          2. On your Android phone go to Settings - Security and enable Install from Unknown Sources
+          3. Open the downloaded APK and tap Install
+          4. Launch Dhalao Driver from your home screen
 
-          echo ""
-          echo "APK: $APK_NAME ($FILE_SIZE)"
-          echo "Built: $BUILD_DATE $BUILD_TIME"
-          echo "Commit: $SHORT_SHA"
+          ### Build Details
+          - Version: v${VERSION}
+          - Build Date: ${BUILD_DATE}
+          - Build Time: ${BUILD_TIME}
+          - APK Size: ${FILE_SIZE}
+          - Commit: ${SHORT_SHA}
+          - Build Type: Release (signed)
+          - Min Android: Android 7.0 (API 24)
+          - Target: Android 15 (API 35)
 
-      # ── 11. Create GitHub Release and upload APK ─────────────────
-      - name: Delete existing release (if any) for this tag
-        run: |
-          TAG="v${{ steps.apk.outputs.version }}"
-          # Delete release and tag if they already exist (allows re-runs to update the release)
-          RELEASE_ID=$(curl -s \
-            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${{ github.repository }}/releases/tags/$TAG" \
-            | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('id',''))" 2>/dev/null || echo "")
-          if [ -n "$RELEASE_ID" ]; then
-            curl -s -X DELETE \
-              -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-              -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/${{ github.repository }}/releases/$RELEASE_ID"
-            echo "Deleted existing release $RELEASE_ID"
-          fi
-          # Also delete the tag if it exists
-          git push origin :refs/tags/$TAG 2>/dev/null || true
+          ### Features in This Build
+          - Driver availability toggle (Available / Offline only)
+          - Automatic busy status on assignment acceptance
+          - Real-time push notifications for new assignments
+          - GPS-based nearest driver selection
+          - Collection proof photo upload
+          - Tasks Completed This Month dashboard
+          - Hindi and English language support
+          BODYEOF
 
-      - name: Create GitHub Release
-        id: create_release
-        run: |
-          TAG="v${{ steps.apk.outputs.version }}"
+          BODY=$(cat /tmp/release_body.md)
+
+          # Create release
           RESPONSE=$(curl -s -X POST \
-            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             -H "Content-Type: application/json" \
-            "https://api.github.com/repos/${{ github.repository }}/releases" \
-            -d "{
-              \"tag_name\": \"$TAG\",
-              \"target_commitish\": \"main\",
-              \"name\": \"Smart Dhalao Driver App v${{ steps.apk.outputs.version }}\",
-              \"body\": \"## 📱 Smart Dhalao Driver App — Release v${{ steps.apk.outputs.version }}\n\n> Production release APK — ready to sideload on any Android device.\n\n---\n\n### 📥 How to Install\n\n1. **Download** the APK file below\n2. On your Android phone go to **Settings → Security** and enable **Install from Unknown Sources**\n3. Open the downloaded APK and tap **Install**\n4. Launch **Dhalao Driver** from your home screen\n\n---\n\n### 📦 Build Details\n\n| Property | Value |\n|---|---|\n| 📋 **Version** | v${{ steps.apk.outputs.version }} |\n| 📅 **Build Date** | ${{ steps.apk.outputs.build_date }} |\n| 🕐 **Build Time** | ${{ steps.apk.outputs.build_time }} |\n| 📦 **APK Size** | ${{ steps.apk.outputs.file_size }} |\n| 🔖 **Commit** | \`${{ steps.apk.outputs.short_sha }}\` |\n| 🔨 **Build Type** | Release (signed) |\n| 📱 **Min Android** | Android 7.0 (API 24) |\n| 🎯 **Target** | Android 15 (API 35) |\n\n---\n\n### ✅ Features in This Build\n- Driver availability toggle (Available / Offline)\n- Automatic busy status on assignment acceptance\n- Real-time push notifications for assignments\n- GPS-based nearest driver selection\n- Collection proof photo upload\n- Tasks Completed This Month dashboard\n- Hindi / English language support\",
-              \"draft\": false,
-              \"prerelease\": false,
-              \"make_latest\": \"true\"
-            }")
+            "https://api.github.com/repos/$REPO/releases" \
+            --data-binary @- << EOF
+          {
+            "tag_name": "v${VERSION}",
+            "target_commitish": "main",
+            "name": "Smart Dhalao Driver App v${VERSION}",
+            "body": $(python3 -c "import json,sys; print(json.dumps(open('/tmp/release_body.md').read()))"),
+            "draft": false,
+            "prerelease": false,
+            "make_latest": "true"
+          }
+          EOF
+          )
 
-          echo "API Response: $RESPONSE"
-          RELEASE_ID=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
-          UPLOAD_URL=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin)['upload_url'].replace('{?name,label}',''))")
+          echo "Create release response: $RESPONSE"
+          UPLOAD_URL=$(echo "$RESPONSE" | python3 -c "import sys,json; u=json.load(sys.stdin)['upload_url']; print(u.split('{')[0])")
 
-          echo "release_id=$RELEASE_ID"   >> $GITHUB_OUTPUT
-          echo "upload_url=$UPLOAD_URL"   >> $GITHUB_OUTPUT
-          echo "Release ID: $RELEASE_ID"
-          echo "Upload URL: $UPLOAD_URL"
-
-      - name: Upload APK to Release
-        run: |
+          # Upload APK asset
           curl -s -X POST \
-            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             -H "Content-Type: application/vnd.android.package-archive" \
-            "${{ steps.create_release.outputs.upload_url }}?name=${{ steps.apk.outputs.apk_name }}" \
-            --data-binary "@./${{ steps.apk.outputs.apk_name }}"
+            "${UPLOAD_URL}?name=${APK_NAME}" \
+            --data-binary "@./$APK_NAME"
 
-      # ── 12. Print the final download link ────────────────────────
-      - name: Print download information
-        run: |
           echo ""
-          echo "============================================================"
-          echo "  ✅ RELEASE PUBLISHED SUCCESSFULLY"
-          echo "============================================================"
+          echo "================================================================"
+          echo " RELEASE PUBLISHED"
+          echo "================================================================"
+          echo " APK: $APK_NAME ($FILE_SIZE)"
+          echo " Date: $BUILD_DATE $BUILD_TIME"
           echo ""
-          echo "  📦 APK Name  : ${{ steps.apk.outputs.apk_name }}"
-          echo "  📏 APK Size  : ${{ steps.apk.outputs.file_size }}"
-          echo "  📅 Built     : ${{ steps.apk.outputs.build_date }} ${{ steps.apk.outputs.build_time }}"
-          echo "  🔖 Commit    : ${{ steps.apk.outputs.short_sha }}"
+          echo " Release page:"
+          echo " https://github.com/$REPO/releases/tag/v${VERSION}"
           echo ""
-          echo "  🔗 GitHub Release Page:"
-          echo "  https://github.com/${{ github.repository }}/releases/tag/v${{ steps.apk.outputs.version }}"
-          echo ""
-          echo "  📥 Direct APK Download URL:"
-          echo "  https://github.com/${{ github.repository }}/releases/download/v${{ steps.apk.outputs.version }}/${{ steps.apk.outputs.apk_name }}"
-          echo ""
-          echo "============================================================"
+          echo " Direct APK download:"
+          echo " https://github.com/$REPO/releases/download/v${VERSION}/${APK_NAME}"
+          echo "================================================================"
