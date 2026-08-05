@@ -2,15 +2,15 @@ name: Build Release APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build:
-    name: Build and Release
+  build-apk:
+    name: Build Release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -54,7 +54,7 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Make gradlew executable
+      - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
 
       - name: Build Release APK
@@ -64,32 +64,28 @@ jobs:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
           JAVA_HOME: ${{ env.JAVA_HOME }}
 
-      - name: Locate APK and gather info
-        id: info
+      - name: Locate and Copy APK
         run: |
-          echo "Finding APKs:"
-          find android/app/build/outputs -name "*.apk" -type f
-          APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -1)
-          cp "$APK" ./Smart-Dhalao-Driver-v1.0.apk
-          echo "apk_path=./Smart-Dhalao-Driver-v1.0.apk" >> $GITHUB_OUTPUT
-          echo "apk_size=$(du -sh ./Smart-Dhalao-Driver-v1.0.apk | cut -f1)" >> $GITHUB_OUTPUT
+          echo "Finding all APKs in android/app/build/outputs:"
+          find android/app/build/outputs -name "*.apk"
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk ./Smart-Dhalao-Driver-v1.0.apk
 
-      - name: Upload Release APK
+      - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Smart-Dhalao-Driver-v1.0-release
-          path: ./Smart-Dhalao-Driver-v1.0.apk
+          path: Smart-Dhalao-Driver-v1.0.apk
           retention-days: 90
           if-no-files-found: error
 
-      - name: Create GitHub Release
+      - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0
           name: Smart Dhalao Driver App v1.0
           draft: false
           prerelease: false
-          files: ./Smart-Dhalao-Driver-v1.0.apk
-          body: Smart Dhalao Driver App v1.0 - Production release APK. Download and install directly on Android. Enable Install Unknown Apps in Settings first.
+          files: Smart-Dhalao-Driver-v1.0.apk
+          body: Smart Dhalao Driver App v1.0 - Production release. Download and install on Android. Enable Install Unknown Apps in Settings first.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
