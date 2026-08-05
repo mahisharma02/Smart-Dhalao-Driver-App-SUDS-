@@ -4,14 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Release version (e.g. 1.0)'
-        required: false
-        default: '1.0'
 
 permissions:
   contents: write
+
+env:
+  VERSION: "1.0"
 
 jobs:
   build-and-release:
@@ -51,8 +49,8 @@ jobs:
       - name: Build Vite web app
         run: npm run build
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://ayucatrmlenxbojnrnde.supabase.co' }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF5dWNhdHJtbGVueGJvam5ybmRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwMzY3NDUsImV4cCI6MjA5NzYxMjc0NX0.y7oc8gGSHCSyE0AGF707HwkNJ6Ol66Ki5nF0-902u1k' }}
+          VITE_SUPABASE_URL: https://ayucatrmlenxbojnrnde.supabase.co
+          VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF5dWNhdHJtbGVueGJvam5ybmRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwMzY3NDUsImV4cCI6MjA5NzYxMjc0NX0.y7oc8gGSHCSyE0AGF707HwkNJ6Ol66Ki5nF0-902u1k
 
       - name: Sync Capacitor assets to Android
         run: npx cap sync android
@@ -76,6 +74,8 @@ jobs:
             sed -i "s|    buildTypes {|    signingConfigs {\n        release {\n            storeFile file('${KEYSTORE}')\n            storePassword 'SmartDhalao2026'\n            keyAlias 'smart-dhalao-key'\n            keyPassword 'SmartDhalao2026'\n        }\n    }\n    buildTypes {|" "$FILE"
             sed -i "/release {/a\\            signingConfig signingConfigs.release" "$FILE"
           fi
+          echo "=== Patched build.gradle ==="
+          cat "$FILE"
 
       - name: Make gradlew executable
         run: chmod +x android/gradlew
@@ -84,90 +84,50 @@ jobs:
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Find and rename APK
+      - name: Locate and rename APK
         id: apk
         run: |
-          VERSION="${{ github.event.inputs.version || '1.0' }}"
-          APK_NAME="Smart-Dhalao-Driver-v${VERSION}.apk"
-          echo "Searching for release APKs..."
-          find android/app/build/outputs/apk -name "*.apk" -type f
-          SRC=$(find android/app/build/outputs/apk/release -name "*.apk" ! -name "*unsigned*" | head -1)
+          APK_NAME="Smart-Dhalao-Driver-v${{ env.VERSION }}.apk"
+          echo "All APKs found:"
+          find android/app/build/outputs/apk -name "*.apk" -type f || true
+          SRC=$(find android/app/build/outputs/apk/release -name "*.apk" ! -name "*unsigned*" 2>/dev/null | head -1)
           if [ -z "$SRC" ]; then
-            SRC=$(find android/app/build/outputs/apk/release -name "*.apk" | head -1)
+            SRC=$(find android/app/build/outputs/apk/release -name "*.apk" 2>/dev/null | head -1)
           fi
           if [ -z "$SRC" ]; then
-            echo "ERROR: No APK found"; exit 1
+            echo "ERROR: No release APK found"; exit 1
           fi
           cp "$SRC" "./$APK_NAME"
           SIZE=$(du -sh "./$APK_NAME" | cut -f1)
           DATE=$(date -u +'%Y-%m-%d')
-          TIME=$(date -u +'%H:%M UTC')
-          SHORT="${GITHUB_SHA:0:7}"
-          echo "apk_name=$APK_NAME"  >> $GITHUB_OUTPUT
-          echo "file_size=$SIZE"     >> $GITHUB_OUTPUT
-          echo "build_date=$DATE"    >> $GITHUB_OUTPUT
-          echo "build_time=$TIME"    >> $GITHUB_OUTPUT
-          echo "short_sha=$SHORT"    >> $GITHUB_OUTPUT
-          echo "version=$VERSION"    >> $GITHUB_OUTPUT
-          echo "APK ready: $APK_NAME ($SIZE)"
+          echo "apk_name=$APK_NAME" >> $GITHUB_OUTPUT
+          echo "file_size=$SIZE"    >> $GITHUB_OUTPUT
+          echo "build_date=$DATE"   >> $GITHUB_OUTPUT
+          echo "APK ready: $APK_NAME  Size: $SIZE"
 
-      - name: Delete existing release tag if present
-        run: git push origin :refs/tags/v${{ steps.apk.outputs.version }} 2>/dev/null || true
+      - name: Remove existing release tag
+        run: git push origin :refs/tags/v${{ env.VERSION }} 2>/dev/null || true
 
       - name: Create GitHub Release with APK
         uses: softprops/action-gh-release@v1
         with:
-          tag_name: v${{ steps.apk.outputs.version }}
-          name: Smart Dhalao Driver App v${{ steps.apk.outputs.version }}
+          tag_name: v${{ env.VERSION }}
+          name: Smart Dhalao Driver App v${{ env.VERSION }}
           draft: false
           prerelease: false
           make_latest: true
           files: ./${{ steps.apk.outputs.apk_name }}
           body: |
-            ## Smart Dhalao Driver App v${{ steps.apk.outputs.version }}
+            Smart Dhalao Driver App v${{ env.VERSION }}
 
-            Production release APK, signed and ready to install on any Android device.
+            APK Size: ${{ steps.apk.outputs.file_size }}
+            Build Date: ${{ steps.apk.outputs.build_date }}
+            Commit: ${{ github.sha }}
 
-            ### How to Install
-            1. Download **${{ steps.apk.outputs.apk_name }}** below
-            2. On your Android device go to Settings > Security and enable Install Unknown Apps
-            3. Open the downloaded APK and tap Install
-            4. Launch Dhalao Driver from your home screen
-
-            ### Build Info
-            | | |
-            |---|---|
-            | Version | v${{ steps.apk.outputs.version }} |
-            | Date | ${{ steps.apk.outputs.build_date }} |
-            | Time | ${{ steps.apk.outputs.build_time }} |
-            | Size | ${{ steps.apk.outputs.file_size }} |
-            | Commit | ${{ steps.apk.outputs.short_sha }} |
-            | Build | Release (self-signed) |
-            | Min Android | Android 7.0 API 24 |
-            | Target | Android 15 API 35 |
-
-            ### Features
-            - Available / Offline toggle (Busy is automatic)
-            - Real-time assignment notifications
-            - GPS-based nearest driver selection
-            - Collection proof photo upload
-            - Monthly tasks completed dashboard
-            - Hindi and English support
+            Installation: Download the APK, enable Install Unknown Apps in Android Settings, then open and install.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Print download links
+      - name: Print download link
         run: |
-          echo "=============================================="
-          echo "  RELEASE PUBLISHED"
-          echo "=============================================="
-          echo "  APK: ${{ steps.apk.outputs.apk_name }}"
-          echo "  Size: ${{ steps.apk.outputs.file_size }}"
-          echo "  Date: ${{ steps.apk.outputs.build_date }}"
-          echo ""
-          echo "  Release page:"
-          echo "  https://github.com/${{ github.repository }}/releases/tag/v${{ steps.apk.outputs.version }}"
-          echo ""
-          echo "  Direct APK download:"
-          echo "  https://github.com/${{ github.repository }}/releases/download/v${{ steps.apk.outputs.version }}/${{ steps.apk.outputs.apk_name }}"
-          echo "=============================================="
+          echo "PUBLISHED: https://github.com/${{ github.repository }}/releases/download/v${{ env.VERSION }}/${{ steps.apk.outputs.apk_name }}"
