@@ -73,7 +73,7 @@ jobs:
           KEYSTORE="$GITHUB_WORKSPACE/release.keystore"
           FILE="android/app/build.gradle"
           if ! grep -q "signingConfigs" "$FILE"; then
-            sed -i "s/    buildTypes {/    signingConfigs {\n        release {\n            storeFile file('${KEYSTORE}')\n            storePassword 'SmartDhalao2026'\n            keyAlias 'smart-dhalao-key'\n            keyPassword 'SmartDhalao2026'\n        }\n    }\n    buildTypes {/" "$FILE"
+            sed -i "s|    buildTypes {|    signingConfigs {\n        release {\n            storeFile file('${KEYSTORE}')\n            storePassword 'SmartDhalao2026'\n            keyAlias 'smart-dhalao-key'\n            keyPassword 'SmartDhalao2026'\n        }\n    }\n    buildTypes {|" "$FILE"
             sed -i "/release {/a\\            signingConfig signingConfigs.release" "$FILE"
           fi
 
@@ -89,7 +89,7 @@ jobs:
         run: |
           VERSION="${{ github.event.inputs.version || '1.0' }}"
           APK_NAME="Smart-Dhalao-Driver-v${VERSION}.apk"
-          echo "Looking for release APKs..."
+          echo "Searching for release APKs..."
           find android/app/build/outputs/apk -name "*.apk" -type f
           SRC=$(find android/app/build/outputs/apk/release -name "*.apk" ! -name "*unsigned*" | head -1)
           if [ -z "$SRC" ]; then
@@ -103,111 +103,71 @@ jobs:
           DATE=$(date -u +'%Y-%m-%d')
           TIME=$(date -u +'%H:%M UTC')
           SHORT="${GITHUB_SHA:0:7}"
-          echo "apk_name=$APK_NAME"   >> $GITHUB_OUTPUT
-          echo "file_size=$SIZE"      >> $GITHUB_OUTPUT
-          echo "build_date=$DATE"     >> $GITHUB_OUTPUT
-          echo "build_time=$TIME"     >> $GITHUB_OUTPUT
-          echo "short_sha=$SHORT"     >> $GITHUB_OUTPUT
-          echo "version=$VERSION"     >> $GITHUB_OUTPUT
+          echo "apk_name=$APK_NAME"  >> $GITHUB_OUTPUT
+          echo "file_size=$SIZE"     >> $GITHUB_OUTPUT
+          echo "build_date=$DATE"    >> $GITHUB_OUTPUT
+          echo "build_time=$TIME"    >> $GITHUB_OUTPUT
+          echo "short_sha=$SHORT"    >> $GITHUB_OUTPUT
+          echo "version=$VERSION"    >> $GITHUB_OUTPUT
           echo "APK ready: $APK_NAME ($SIZE)"
 
-      - name: Remove existing release tag if present
+      - name: Delete existing release tag if present
         run: git push origin :refs/tags/v${{ steps.apk.outputs.version }} 2>/dev/null || true
 
-      - name: Create GitHub Release and upload APK
+      - name: Create GitHub Release with APK
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: v${{ steps.apk.outputs.version }}
+          name: Smart Dhalao Driver App v${{ steps.apk.outputs.version }}
+          draft: false
+          prerelease: false
+          make_latest: true
+          files: ./${{ steps.apk.outputs.apk_name }}
+          body: |
+            ## Smart Dhalao Driver App v${{ steps.apk.outputs.version }}
+
+            Production release APK, signed and ready to install on any Android device.
+
+            ### How to Install
+            1. Download **${{ steps.apk.outputs.apk_name }}** below
+            2. On your Android device go to Settings > Security and enable Install Unknown Apps
+            3. Open the downloaded APK and tap Install
+            4. Launch Dhalao Driver from your home screen
+
+            ### Build Info
+            | | |
+            |---|---|
+            | Version | v${{ steps.apk.outputs.version }} |
+            | Date | ${{ steps.apk.outputs.build_date }} |
+            | Time | ${{ steps.apk.outputs.build_time }} |
+            | Size | ${{ steps.apk.outputs.file_size }} |
+            | Commit | ${{ steps.apk.outputs.short_sha }} |
+            | Build | Release (self-signed) |
+            | Min Android | Android 7.0 API 24 |
+            | Target | Android 15 API 35 |
+
+            ### Features
+            - Available / Offline toggle (Busy is automatic)
+            - Real-time assignment notifications
+            - GPS-based nearest driver selection
+            - Collection proof photo upload
+            - Monthly tasks completed dashboard
+            - Hindi and English support
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ steps.apk.outputs.version }}
-          APK_NAME: ${{ steps.apk.outputs.apk_name }}
-          BUILD_DATE: ${{ steps.apk.outputs.build_date }}
-          BUILD_TIME: ${{ steps.apk.outputs.build_time }}
-          FILE_SIZE: ${{ steps.apk.outputs.file_size }}
-          SHORT_SHA: ${{ steps.apk.outputs.short_sha }}
-          REPO: ${{ github.repository }}
+
+      - name: Print download links
         run: |
-          # Delete any existing release with this tag
-          EXISTING=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN" \
-            "https://api.github.com/repos/$REPO/releases/tags/v$VERSION" \
-            | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('id',''))" 2>/dev/null || true)
-          if [ -n "$EXISTING" ]; then
-            curl -s -X DELETE -H "Authorization: Bearer $GITHUB_TOKEN" \
-              "https://api.github.com/repos/$REPO/releases/$EXISTING"
-          fi
-
-          # Write release body to a temp file to avoid quoting nightmares
-          cat > /tmp/release_body.md << BODYEOF
-          ## Smart Dhalao Driver App v${VERSION}
-
-          Production release APK - ready to sideload on any Android device.
-
-          ### How to Install
-          1. Download the APK file below
-          2. On your Android phone go to Settings - Security and enable Install from Unknown Sources
-          3. Open the downloaded APK and tap Install
-          4. Launch Dhalao Driver from your home screen
-
-          ### Build Details
-          - Version: v${VERSION}
-          - Build Date: ${BUILD_DATE}
-          - Build Time: ${BUILD_TIME}
-          - APK Size: ${FILE_SIZE}
-          - Commit: ${SHORT_SHA}
-          - Build Type: Release (signed)
-          - Min Android: Android 7.0 (API 24)
-          - Target: Android 15 (API 35)
-
-          ### Features in This Build
-          - Driver availability toggle (Available / Offline only)
-          - Automatic busy status on assignment acceptance
-          - Real-time push notifications for new assignments
-          - GPS-based nearest driver selection
-          - Collection proof photo upload
-          - Tasks Completed This Month dashboard
-          - Hindi and English language support
-          BODYEOF
-
-          BODY=$(cat /tmp/release_body.md)
-
-          # Create release
-          RESPONSE=$(curl -s -X POST \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            -H "Content-Type: application/json" \
-            "https://api.github.com/repos/$REPO/releases" \
-            --data-binary @- << EOF
-          {
-            "tag_name": "v${VERSION}",
-            "target_commitish": "main",
-            "name": "Smart Dhalao Driver App v${VERSION}",
-            "body": $(python3 -c "import json,sys; print(json.dumps(open('/tmp/release_body.md').read()))"),
-            "draft": false,
-            "prerelease": false,
-            "make_latest": "true"
-          }
-          EOF
-          )
-
-          echo "Create release response: $RESPONSE"
-          UPLOAD_URL=$(echo "$RESPONSE" | python3 -c "import sys,json; u=json.load(sys.stdin)['upload_url']; print(u.split('{')[0])")
-
-          # Upload APK asset
-          curl -s -X POST \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            -H "Content-Type: application/vnd.android.package-archive" \
-            "${UPLOAD_URL}?name=${APK_NAME}" \
-            --data-binary "@./$APK_NAME"
-
+          echo "=============================================="
+          echo "  RELEASE PUBLISHED"
+          echo "=============================================="
+          echo "  APK: ${{ steps.apk.outputs.apk_name }}"
+          echo "  Size: ${{ steps.apk.outputs.file_size }}"
+          echo "  Date: ${{ steps.apk.outputs.build_date }}"
           echo ""
-          echo "================================================================"
-          echo " RELEASE PUBLISHED"
-          echo "================================================================"
-          echo " APK: $APK_NAME ($FILE_SIZE)"
-          echo " Date: $BUILD_DATE $BUILD_TIME"
+          echo "  Release page:"
+          echo "  https://github.com/${{ github.repository }}/releases/tag/v${{ steps.apk.outputs.version }}"
           echo ""
-          echo " Release page:"
-          echo " https://github.com/$REPO/releases/tag/v${VERSION}"
-          echo ""
-          echo " Direct APK download:"
-          echo " https://github.com/$REPO/releases/download/v${VERSION}/${APK_NAME}"
-          echo "================================================================"
+          echo "  Direct APK download:"
+          echo "  https://github.com/${{ github.repository }}/releases/download/v${{ steps.apk.outputs.version }}/${{ steps.apk.outputs.apk_name }}"
+          echo "=============================================="
