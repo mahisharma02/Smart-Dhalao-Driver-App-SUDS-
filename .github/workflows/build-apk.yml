@@ -83,13 +83,12 @@ jobs:
           if-no-files-found: error
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0
           name: Smart Dhalao Driver App v1.0
           draft: false
           prerelease: false
-          make_latest: true
           files: ./Smart-Dhalao-Driver-v1.0.apk
           body: Smart Dhalao Driver App v1.0 - Production release APK. Download and install directly on Android. Enable Install Unknown Apps in Settings first.
         env:
