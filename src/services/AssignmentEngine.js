@@ -41,10 +41,13 @@ export async function acceptAssignment(assignmentId, notificationId, driverId, d
       .eq('id', notificationId)
     if (nErr) console.error('[AUDIT] [Accept] notification error:', nErr.message)
 
-    // 3. Update driver status to 'assigned'
+    // 3. Update driver status to 'assigned' + availability_mode to 'busy'
+    //    Phase 20: busy is set automatically on accept, cleared on complete.
+    //    The DB trigger trg_restore_driver_on_completion relies on
+    //    availability_mode='busy' to know it should restore to 'available'.
     const { error: dErr } = await supabase
       .from('drivers')
-      .update({ status: 'assigned' })
+      .update({ status: 'assigned', availability_mode: 'busy' })
       .eq('id', driverId)
     if (dErr) console.error('[AUDIT] [Accept] driver error:', dErr.message)
 
