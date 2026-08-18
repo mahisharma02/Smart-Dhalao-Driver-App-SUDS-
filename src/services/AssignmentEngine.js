@@ -2,16 +2,24 @@ import { supabase } from '../supabase/client'
 
 // ── Automation Log ─────────────────────────────────────────────
 
-export async function insertAutomationLog(status, { dhalaoName = 'Unknown', fillLevel = 0, driverId, distanceKm = 0, assignmentId, notificationId } = {}) {
+// automation_logs columns: id, dhalao_name, fill_level, driver_id,
+//   distance_km, assignment_id, notification_id, status, created_at
+export async function insertAutomationLog(status, {
+  dhalaoName = null,
+  fillLevel = null,
+  driverId = null,
+  distanceKm = null,
+  assignmentId = null,
+  notificationId = null
+} = {}) {
   const { error } = await supabase.from('automation_logs').insert({
-    dhalao_name: dhalaoName,
-    fill_level: fillLevel,
-    driver_id: driverId ?? null,
-    distance_km: distanceKm,
-    assignment_id: assignmentId ?? null,
-    notification_id: notificationId ?? null,
-    status: status,
-    created_at: new Date().toISOString(),
+    dhalao_name:     dhalaoName,
+    fill_level:      fillLevel,
+    driver_id:       driverId,
+    distance_km:     distanceKm,
+    assignment_id:   assignmentId,
+    notification_id: notificationId,
+    status:          status,
   })
   if (error) {
     console.error('[AutomationLog]', status, error.message)
@@ -51,10 +59,11 @@ export async function acceptAssignment(assignmentId, notificationId, driverId, d
       .eq('id', driverId)
     if (dErr) console.error('[AUDIT] [Accept] driver error:', dErr.message)
 
-    // 4. Log
-    await insertAutomationLog('accepted', {
-      dhalaoId, driverId, assignmentId, notificationId,
-      details: { accepted_at: now },
+    // 4. Log (no dhalaoId/dhalaoName — we don't have it here, that's fine)
+    await insertAutomationLog('[Accept] Assignment accepted', {
+      driverId,
+      assignmentId,
+      notificationId,
     })
 
     console.log(`[AUDIT] [AssignmentEngine] Assignment ACCEPTED successfully`)
@@ -89,7 +98,7 @@ export async function rejectAssignment(assignmentId, notificationId, driverId, d
     console.log(`[AUDIT] Assignment updated to rejected`);
 
     // 3. Insert automation log
-    await insertAutomationLog('rejected', { dhalaoId, driverId, assignmentId, notificationId })
+    await insertAutomationLog('[Reject] Assignment rejected', { driverId, assignmentId, notificationId })
 
     // 4. Call the reassignment RPC
     console.log(`[AUDIT] Calling assignNextNearestDriver()`);
@@ -128,7 +137,7 @@ export async function expireAssignment(assignmentId, notificationId, driverId, d
     if (aErr) { console.error('[AUDIT] [Expire] assignment update failed', aErr.message); }
 
     // 3. Insert automation log
-    await insertAutomationLog('expired', { dhalaoId, driverId, assignmentId, notificationId })
+    await insertAutomationLog('[Expire] Assignment expired', { driverId, assignmentId, notificationId })
 
     // 4. Call the reassignment RPC without waiting
     console.log(`[AUDIT] [Expire] Calling assignNextNearestDriver(${assignmentId})`)
@@ -168,7 +177,7 @@ export async function markArrived(assignmentId, driverId, dhalaoId) {
     
   if (error) console.error('[Arrived] assignment update error:', error.message)
 
-  await insertAutomationLog('arrived', { dhalaoId, driverId, assignmentId })
+  await insertAutomationLog('[Arrived] Driver arrived', { driverId, assignmentId })
   return { error }
 }
 

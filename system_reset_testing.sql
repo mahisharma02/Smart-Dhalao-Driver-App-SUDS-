@@ -1,101 +1,163 @@
 -- ============================================================
--- COMPLETE SYSTEM RESET FOR TESTING
--- Smart Dhalao Driver App — Production Supabase Database
+-- COMPLETE SYSTEM RESET FOR TESTING  (v3 — Schema-Verified)
+-- Smart Dhalao Driver App — Production Database
 -- ============================================================
--- SAFE VERSION: Does NOT use DISABLE TRIGGER USER (requires
--- superuser role not available in Supabase anon/service role).
+-- VERIFIED against actual schema on 2026-08-17:
 --
--- Strategy: Reset tables in the correct order so triggers
--- do NOT fire undesired cascade effects:
---   1. notifications first (avoids reassignment triggers)
---   2. assignment_queues (clears queue state)
---   3. assignments (marks all non-final as expired)
---   4. drivers (sets available — triggers only fire on
---              waiting_for_driver dhalaos, so do this before
---              resetting dhalaos)
---   5. dhalaos (set fill_level=0 — triggers only fire when
---               fill_level crosses 80 threshold upward,
---               so going 0→0 is safe)
+-- CONFIRMED TABLES:
+--   assignments         (id, dhalao_id, driver_id, status, assigned_at,
+--                        accepted_at, completed_at, distance_km)
+--   assignment_queues   (id, assignment_id, driver_id, distance_km,
+--                        queue_order, status, created_at)
+--   automation_logs     (id, dhalao_name, fill_level, driver_id,
+--                        distance_km, assignment_id, notification_id, status)
+--   collection_proofs   (id, assignment_id, driver_id, dhalao_id, ...)
+--   dhalaos             (id, dhalao_name, fill_level, status, last_emptied,
+--                        last_collected_at, ...)
+--   drivers             (id, name, email, status, availability_mode,
+--                        is_available, current_assignment_id, ...)
+--   notifications       (id, driver_id, dhalao_id, assignment_id, status,
+--                        expires_at, is_read, ...)
 --
--- This is safe to run in the Supabase SQL Editor directly.
+-- CONFIRMED TRIGGERS ON dhalaos:
+--   trg_auto_assign: AFTER UPDATE → trg_fn_auto_assign()
+--     Only fires when fill_level crosses FROM <80 TO >=80.
+--     Setting fill_level=0 is ALWAYS SAFE (no trigger fires).
+--
+-- CONFIRMED TRIGGERS ON assignments:
+--   trg_restore_driver_on_completion: AFTER UPDATE
+--     Fires when status → 'completed'. Sets driver available.
+--   assignment_status_trigger: AFTER UPDATE (sets driver status only)
+--   auto_restore_driver_trigger: AFTER UPDATE (legacy, checks status='busy')
+--   trg_block_offline_assignment: BEFORE INSERT/UPDATE
+--     Blocks assignments to offline drivers.
+--
+-- SAFE EXECUTION ORDER:
+--   1. Expire notifications (prevents reassignment cascade)
+--   2. Expire assignment_queues (prevents queue processing)
+--   3. Expire assignments (triggers fire but driver already
+--      being set in step 4, and assignment status change to
+--      'expired' won't trigger trg_restore since it only fires
+--      on 'completed' — see trigger source)
+--   4. Reset drivers (status + availability_mode + is_available)
+--   5. Reset dhalaos (fill_level=0, status=available)
+--      Going TO 0 never triggers trg_auto_assign.
 -- ============================================================
 
--- ────────────────────────────────────────────────────────────
--- STEP 1: Expire all pending notifications
---         (prevents trg_reassign_on_reject from firing)
--- ────────────────────────────────────────────────────────────
-UPDATE notifications
-SET status = 'expired'
+BEGIN;
+
+-- ── STEP 1: Expire all pending notifications ─────────────────
+-- Prevents trg_reassign/handle_driver_offline cascades.
+UPDATE public.notifications
+SET
+  status  = 'expired',
+  is_read = true
 WHERE status = 'pending';
 
--- ────────────────────────────────────────────────────────────
--- STEP 2: Expire all pending/notified assignment queue entries
--- ────────────────────────────────────────────────────────────
-UPDATE assignment_queues
+-- ── STEP 2: Expire all pending/notified queue entries ─────────
+-- Real statuses in assignment_queues: pending, notified, skipped, completed, expired
+UPDATE public.assignment_queues
 SET status = 'expired'
 WHERE status IN ('pending', 'notified');
 
--- ────────────────────────────────────────────────────────────
--- STEP 3: Mark all active assignments as expired
--- ────────────────────────────────────────────────────────────
-UPDATE assignments
+-- ── STEP 3: Expire all active assignments ─────────────────────
+-- These statuses are active: pending, accepted, arrived
+-- Note: trg_restore_driver_on_completion only fires on 'completed'
+-- so changing to 'expired' does NOT trigger the driver restore.
+-- We reset drivers manually in step 4.
+UPDATE public.assignments
 SET
   status       = 'expired',
   completed_at = NOW()
 WHERE status IN ('pending', 'accepted', 'arrived');
 
--- ────────────────────────────────────────────────────────────
--- STEP 4: Reset ALL drivers to available
---         Do this BEFORE resetting dhalaos.
---         (trg_driver_available fires only for dhalaos with
---          status='waiting_for_driver' AND fill_level>=80,
---          which we will clear in Step 5)
--- ────────────────────────────────────────────────────────────
-UPDATE drivers
+-- ── STEP 4: Reset ALL drivers ─────────────────────────────────
+-- Reset ALL three availability fields together:
+--   status            → 'available'  (operational state)
+--   availability_mode → 'available'  (driver preference — MUST match)
+--   is_available      → true         (legacy boolean field)
+--   current_assignment_id → NULL     (clear any active assignment ref)
+--
+-- CRITICAL: Both status AND availability_mode must be 'available'
+-- for create_assignment_for_dhalao() to select this driver.
+-- Resetting only status but not availability_mode leaves the driver
+-- invisible to the assignment engine.
+UPDATE public.drivers
 SET
-  status            = 'available',
-  availability_mode = 'available';
+  status                = 'available',
+  availability_mode     = 'available',
+  is_available          = true,
+  current_assignment_id = NULL;
 
--- ────────────────────────────────────────────────────────────
--- STEP 5: Reset ALL dhalaos
---         fill_level=0 will NOT trigger trg_auto_assign because
---         that trigger only fires when fill_level crosses FROM
---         below 80 TO >= 80 (NEW.fill_level>=80 AND OLD<80).
---         Going to 0 is always safe.
--- ────────────────────────────────────────────────────────────
-UPDATE dhalaos
+-- ── STEP 5: Reset ALL dhalaos ─────────────────────────────────
+-- fill_level = 0 NEVER triggers trg_auto_assign because
+-- trg_fn_auto_assign only fires when:
+--   NEW.fill_level >= 80 AND (OLD.fill_level IS NULL OR OLD.fill_level < 80)
+-- Going to 0 never satisfies NEW.fill_level >= 80.
+UPDATE public.dhalaos
 SET
-  fill_level   = 0,
-  status       = 'available',
-  last_emptied = NOW();
+  fill_level         = 0,
+  status             = 'available',
+  last_emptied       = NOW(),
+  last_collected_at  = NOW();
 
--- ────────────────────────────────────────────────────────────
--- STEP 6: Log the reset
--- ────────────────────────────────────────────────────────────
-INSERT INTO automation_logs (dhalao_name, status)
-VALUES ('SYSTEM', '[RESET] Full test reset completed at ' || NOW()::TEXT);
+-- ── STEP 6: Log the reset ─────────────────────────────────────
+INSERT INTO public.automation_logs (dhalao_name, status)
+VALUES ('SYSTEM', '[RESET v3] Full test reset completed at ' || NOW()::TEXT);
 
+COMMIT;
 
 -- ============================================================
--- VERIFICATION — Run these after the reset
+-- VERIFICATION — Run immediately after to confirm success
 -- ============================================================
 
--- 1. Summary counts (all should be 0 except total)
 SELECT
-  (SELECT COUNT(*) FROM drivers)                                                      AS total_drivers,
-  (SELECT COUNT(*) FROM drivers WHERE status = 'available')                           AS available_drivers,
-  (SELECT COUNT(*) FROM drivers WHERE status != 'available')                          AS non_available_drivers,
-  (SELECT COUNT(*) FROM drivers WHERE availability_mode != 'available')               AS non_avail_mode_drivers,
-  (SELECT COUNT(*) FROM dhalaos)                                                      AS total_dhalaos,
-  (SELECT COUNT(*) FROM dhalaos WHERE fill_level = 0)                                 AS empty_dhalaos,
-  (SELECT COUNT(*) FROM dhalaos WHERE fill_level > 0)                                 AS non_empty_dhalaos,
-  (SELECT COUNT(*) FROM dhalaos WHERE status != 'available')                          AS stuck_dhalaos,
-  (SELECT COUNT(*) FROM assignments WHERE status IN ('pending','accepted','arrived'))  AS active_assignments,
-  (SELECT COUNT(*) FROM notifications WHERE status = 'pending')                       AS pending_notifications,
-  (SELECT COUNT(*) FROM assignment_queues WHERE status IN ('pending','notified'))      AS active_queue_entries;
+  'DRIVERS' AS category,
+  COUNT(*) FILTER (WHERE status = 'available')            AS available,
+  COUNT(*) FILTER (WHERE status != 'available')           AS non_available,
+  COUNT(*) FILTER (WHERE availability_mode = 'available') AS mode_available,
+  COUNT(*) FILTER (WHERE availability_mode != 'available')AS mode_non_available,
+  COUNT(*) AS total
+FROM public.drivers
 
--- 2. All drivers detail
-SELECT id, name, phone, status, availability_mode FROM drivers ORDER BY name;
+UNION ALL
 
--- 3. All dhalaos detail
-SELECT id, dhalao_name, fill_level, status, last_emptied FROM dhalaos ORDER BY dhalao_name;
+SELECT
+  'DHALAOS',
+  COUNT(*) FILTER (WHERE fill_level = 0),
+  COUNT(*) FILTER (WHERE fill_level > 0),
+  COUNT(*) FILTER (WHERE status = 'available'),
+  COUNT(*) FILTER (WHERE status != 'available'),
+  COUNT(*)
+FROM public.dhalaos
+
+UNION ALL
+
+SELECT
+  'ASSIGNMENTS (active)',
+  COUNT(*) FILTER (WHERE status = 'pending'),
+  COUNT(*) FILTER (WHERE status = 'accepted'),
+  COUNT(*) FILTER (WHERE status = 'arrived'),
+  COUNT(*) FILTER (WHERE status NOT IN ('expired','completed','rejected')),
+  COUNT(*)
+FROM public.assignments
+
+UNION ALL
+
+SELECT
+  'NOTIFICATIONS (active)',
+  COUNT(*) FILTER (WHERE status = 'pending'),
+  0, 0,
+  COUNT(*) FILTER (WHERE status NOT IN ('expired','completed','rejected','accepted','reassigned')),
+  COUNT(*)
+FROM public.notifications
+
+UNION ALL
+
+SELECT
+  'QUEUES (active)',
+  COUNT(*) FILTER (WHERE status = 'pending'),
+  COUNT(*) FILTER (WHERE status = 'notified'),
+  0, 0,
+  COUNT(*)
+FROM public.assignment_queues;
