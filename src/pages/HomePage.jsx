@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppContext } from '../App'
-import { StatusBadge, AvailabilityBadge } from '../components/StatusBadge'
+import { StatusBadge } from '../components/StatusBadge'
 import { LanguageSelector } from '../components/LanguageSelector'
 import { Bell, Navigation, MapPin, Layers, WifiOff } from 'lucide-react'
 import { getGreetingKey } from '../utils/formatters'
@@ -32,7 +32,6 @@ export const HomePage = () => {
 
   const firstName = driver?.name?.split(' ')[0] ?? driver?.full_name?.split(' ')[0] ?? 'Driver'
   const status = driver?.status ?? 'offline'
-  const availabilityMode = driver?.availability_mode ?? 'available'
   const lastSync = new Date().toLocaleTimeString(lang === 'hi' ? 'hi-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
 
   return (
@@ -43,10 +42,9 @@ export const HomePage = () => {
           <div>
             <p className="text-[15px] font-medium text-text-muted mb-1">{t(getGreetingKey())},</p>
             <h1 className="text-[32px] font-black text-text-main tracking-tight leading-none mb-3">{firstName} 👋</h1>
-            {/* Status + Availability badge row */}
+            {/* Status badge row — single indicator; mode is shown inside the AvailabilityToggle card below */}
             <div className="flex items-center gap-2 flex-wrap">
               <StatusBadge status={status} t={t} />
-              <AvailabilityBadge mode={availabilityMode} />
               {!isOnline() && (
                 <span className="bg-red-100 text-red-700 text-[11px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
                   <WifiOff size={10} /> Offline
