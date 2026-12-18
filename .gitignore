@@ -19,3 +19,12 @@ android/.idea
 android/local.properties
 
 !.env.example
+
+# Generated Supabase CLI metadata and Android distribution artifacts
+supabase/.temp/
+*.apk
+*.aab
+artifact*.zip
+test-artifact.zip
+extract-test/
+extract2/
