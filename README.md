@@ -4,28 +4,30 @@ A GPS-enabled waste collection driver application developed during my internship
 
 The project explores how sensor-based fill monitoring, location-aware vehicle dispatch and digital collection records can improve municipal waste collection.
 
-[Production driver portal](https://smart-dhalao-driver-app-suds.vercel.app/) · [Repository](https://github.com/mahisharma02/Smart-Dhalao-Driver-App-SUDS-) · [Project status](#verification-and-release-status)
+**[▶ Try the live interactive demo](https://smart-dhalao-driver-app-suds.vercel.app/demo)** · [Production driver portal](https://smart-dhalao-driver-app-suds.vercel.app/) · [Project status](#verification-and-release-status)
 
-## Explore the application
+## Live demo — try it yourself
 
-The driver portal requires an existing, approved driver account. **No production account credentials are published.** For reviewers and recruiters, this app includes a standalone interactive [demo at /demo](https://smart-dhalao-driver-app-suds.vercel.app/demo). It is separate from the real-driver portal; the audited operational backend candidate is not promoted to production.
+**[Open the Smart Dhalao Driver Demo](https://smart-dhalao-driver-app-suds.vercel.app/demo)**
 
-| Access | Instructions |
-|---|---|
-| Local demo (recommended for reviewers) | Start the app, visit [http://localhost:5173/demo](http://localhost:5173/demo), select **Enter demo driver session** or use the two sample sign-ins below. |
-| Production driver portal | Sign in at the live URL with an approved driver account issued by the administrator. Contact the project owner for access. |
-| Hosted review environment | Vercel preview deployments may require Vercel sign-in. The public production URL provides the separate demo path after deployment. |
+No registration or installation required. Use either public demo-only login:
 
-Public demo-only credentials (use **/demo**, not /login):
-
-| Persona | Email | Sample password |
+| Demo account | Email | Password |
 |---|---|---|
-| Demo driver 1 | demo.driver1@example.test | Demo1234! |
-| Demo driver 2 | demo.driver2@example.test | Demo1234! |
+| Driver 1 | `demo.driver1@example.test` | `Demo1234!` |
+| Driver 2 | `demo.driver2@example.test` | `Demo1234!` |
 
-The credentials only select synthetic personas in the browser and do not represent Supabase accounts.
+### Suggested demo walkthrough
 
-The demo uses **synthetic data held only in browser memory**. It demonstrates the workflow without querying the live database or requesting real location, uploading personal photos, or dispatching real drivers. The production system has its own authentication, storage and backend.
+1. Sign in as Driver 1 and click **Simulate 80% fill**.
+2. Reject the assignment to demonstrate nearest-driver reassignment.
+3. Sign out and sign in as Driver 2 in the same tab (or select Driver B).
+4. Accept the pending assignment, simulate arrival, attach sample proof and complete collection.
+5. Open **Trip history** to see the completed task.
+
+Use the **/demo** route, not the production **/login** route. The demo is a client-side simulation using synthetic data held in browser memory; the sample sign-ins select fictional driver personas, not Supabase accounts. It does not query or modify municipal records, request device location, upload real photos, or dispatch real drivers. Reloading resets the demo.
+
+The separate production driver portal requires an approved real driver account. No production account credentials are published. The audited operational backend candidate has not been promoted to production.
 
 ## Screenshots
 
@@ -103,12 +105,11 @@ The workflow represents the intended operational design and the audited local ca
 ```bash
 git clone https://github.com/mahisharma02/Smart-Dhalao-Driver-App-SUDS-.git
 cd Smart-Dhalao-Driver-App-SUDS-
-git checkout fix/audit-hardened
 npm ci
 npm run dev
 ```
 
-Open **http://localhost:5173/demo** for the isolated demo. Click **Enter demo driver session**, then **Simulate 80% fill**. Accept the request and simulate arrival, attach sample proof and complete the collection. Alternatively, reject or expire it and switch to the next driver. Use Trip history to view completed demo tasks.
+Open **http://localhost:5173/demo** for the isolated demo on the default branch. Click **Enter demo driver session**, then **Simulate 80% fill**. Accept the request and simulate arrival, attach sample proof and complete the collection. Alternatively, reject or expire it and switch to the next driver. Use Trip history to view completed demo tasks.
 
 ### Login with a real test driver
 
@@ -150,7 +151,7 @@ tests/                  Unit, isolated database and browser integration tests
 
 ## Testing
 
-Run the following on a development machine (Linux/WSL recommended for the integration scripts):
+Run the following on the `fix/audit-hardened` candidate branch (Linux/WSL recommended for the integration scripts):
 
 ```bash
 npm test                 # Unit regression and demo reducer tests
