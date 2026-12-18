@@ -10,11 +10,14 @@ import { cacheActiveAssignment, cacheDriverProfile } from '../services/LocalStor
 import { getAllOfflineActions } from '../services/OfflineService'
 import { isOnline } from '../services/NetworkMonitor'
 
+import { isDemoMode } from '../demo/mode.js'
+import { supabase } from '../supabase/client'
 import { AvailabilityToggle } from '../components/AvailabilityToggle'
 
 export const HomePage = () => {
   const { driver, activeAssignment, activeNotification, lang, setLang, t, setDriver } = useContext(AppContext)
   const navigate = useNavigate()
+  const [demoMessage, setDemoMessage] = useState("")
   const [offlineCount, setOfflineCount] = useState(0)
 
   useEffect(() => {
@@ -36,6 +39,11 @@ export const HomePage = () => {
 
   return (
     <div className="pb-[90px] min-h-[100dvh] bg-surface flex flex-col">
+      {isDemoMode && <aside className="bg-green-50 px-5 py-3 text-xs text-green-900 border-b border-green-200">
+        <p className="font-bold">Demo mode · simulated sensor and GPS</p>
+        <button className="mt-2 rounded-lg bg-primary text-white px-3 py-2 font-semibold" onClick={() => setDemoMessage(supabase.simulateFill())} disabled={!!activeAssignment}>Simulate 80% fill</button>
+        {demoMessage && <p className="mt-1" role="status">{demoMessage}</p>}
+      </aside>}
       {/* Header Area */}
       <div className="px-6 pt-safe-top pt-12 pb-6 bg-white border-b border-gray-100">
         <div className="flex justify-between items-start mb-4">

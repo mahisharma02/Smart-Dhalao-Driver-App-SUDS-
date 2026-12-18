@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 import { AuthProvider } from './hooks/useAuth'
+import { isDemoMode } from './demo/mode.js'
 import { configurationError } from './supabase/client'
 import 'leaflet/dist/leaflet.css'
 import { Capacitor } from '@capacitor/core'
@@ -33,7 +34,7 @@ if (Capacitor.isNativePlatform()) {
 }
 
 // Remove obsolete authenticated-response cache from older deployments.
-if ('caches' in window) window.caches.delete('supabase-cache').catch(console.warn)
+if (!isDemoMode && 'caches' in window) window.caches.delete('supabase-cache').catch(console.warn)
 
 createRoot(document.getElementById('root')).render(
   configurationError ? (

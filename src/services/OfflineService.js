@@ -1,3 +1,4 @@
+import { demoNamespace } from '../demo/mode.js'
 /**
  * OfflineService.js
  * Manages the offline action queue in IndexedDB/LocalStorage.
@@ -6,7 +7,7 @@
 import { savePhotoLocally, deletePhotosForAssignment } from './PhotoQueueService'
 import { markAssignmentCompletedOffline, removeOfflineCompletedJob } from './LocalStorageService'
 
-const DB_NAME = 'DhalaoOfflineActionsDB'
+const DB_NAME = demoNamespace + 'DhalaoOfflineActionsDB'
 const DB_VERSION = 1
 const STORE_NAME = 'actions'
 

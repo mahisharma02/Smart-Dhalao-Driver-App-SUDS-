@@ -3,6 +3,18 @@
  * Manages caching active assignments, driver profile, and local UI states.
  */
 
+import { isDemoMode } from '../demo/mode.js'
+const memory = new Map()
+const storage = isDemoMode ? {
+  getItem: key => memory.get(key) ?? null,
+  setItem: (key, value) => memory.set(key, value),
+  removeItem: key => memory.delete(key)
+} : {
+  getItem: key => globalThis.localStorage.getItem(key),
+  setItem: (key, value) => globalThis.localStorage.setItem(key, value),
+  removeItem: key => globalThis.localStorage.removeItem(key)
+}
+
 const KEYS = {
   ACTIVE_ASSIGNMENT: 'dhalao_cache_active_assignment',
   DRIVER_PROFILE: 'dhalao_cache_driver_profile',
@@ -13,10 +25,10 @@ const KEYS = {
 export function cacheActiveAssignment(assignment) {
   try {
     if (!assignment) {
-      localStorage.removeItem(KEYS.ACTIVE_ASSIGNMENT)
+      storage.removeItem(KEYS.ACTIVE_ASSIGNMENT)
       return
     }
-    localStorage.setItem(KEYS.ACTIVE_ASSIGNMENT, JSON.stringify({
+    storage.setItem(KEYS.ACTIVE_ASSIGNMENT, JSON.stringify({
       data: assignment,
       cachedAt: new Date().toISOString()
     }))
@@ -27,7 +39,7 @@ export function cacheActiveAssignment(assignment) {
 
 export function getCachedActiveAssignment(driverId) {
   try {
-    const raw = localStorage.getItem(KEYS.ACTIVE_ASSIGNMENT)
+    const raw = storage.getItem(KEYS.ACTIVE_ASSIGNMENT)
     if (!raw) return null
     const parsed = JSON.parse(raw)
     return driverId && parsed.data?.driver_id === driverId ? parsed.data : null
@@ -38,11 +50,11 @@ export function getCachedActiveAssignment(driverId) {
 
 export function cacheDriverProfile(profile) {
   if (!profile) {
-    localStorage.removeItem(KEYS.DRIVER_PROFILE)
+    storage.removeItem(KEYS.DRIVER_PROFILE)
     return
   }
   try {
-    localStorage.setItem(KEYS.DRIVER_PROFILE, JSON.stringify(profile))
+    storage.setItem(KEYS.DRIVER_PROFILE, JSON.stringify(profile))
   } catch (e) {
     console.error('[LocalStorageService] Failed to cache driver profile:', e)
   }
@@ -50,7 +62,7 @@ export function cacheDriverProfile(profile) {
 
 export function getCachedDriverProfile() {
   try {
-    const raw = localStorage.getItem(KEYS.DRIVER_PROFILE)
+    const raw = storage.getItem(KEYS.DRIVER_PROFILE)
     return raw ? JSON.parse(raw) : null
   } catch (e) {
     return null
@@ -60,7 +72,7 @@ export function getCachedDriverProfile() {
 export function cacheDhalaos(dhalaos) {
   if (!dhalaos) return
   try {
-    localStorage.setItem(KEYS.DHALAOS_LIST, JSON.stringify(dhalaos))
+    storage.setItem(KEYS.DHALAOS_LIST, JSON.stringify(dhalaos))
   } catch (e) {
     console.error('[LocalStorageService] Failed to cache dhalaos:', e)
   }
@@ -68,7 +80,7 @@ export function cacheDhalaos(dhalaos) {
 
 export function getCachedDhalaos() {
   try {
-    const raw = localStorage.getItem(KEYS.DHALAOS_LIST)
+    const raw = storage.getItem(KEYS.DHALAOS_LIST)
     return raw ? JSON.parse(raw) : []
   } catch (e) {
     return []
@@ -84,7 +96,7 @@ export function markAssignmentCompletedOffline(assignmentId, payload) {
       completedOfflineAt: new Date().toISOString(),
       syncStatus: 'pending'
     }
-    localStorage.setItem(KEYS.OFFLINE_COMPLETED_JOBS, JSON.stringify(existing))
+    storage.setItem(KEYS.OFFLINE_COMPLETED_JOBS, JSON.stringify(existing))
   } catch (e) {
     console.error('[LocalStorageService] Failed to mark job completed offline:', e)
   }
@@ -92,7 +104,7 @@ export function markAssignmentCompletedOffline(assignmentId, payload) {
 
 export function getOfflineCompletedJobs() {
   try {
-    const raw = localStorage.getItem(KEYS.OFFLINE_COMPLETED_JOBS)
+    const raw = storage.getItem(KEYS.OFFLINE_COMPLETED_JOBS)
     return raw ? JSON.parse(raw) : {}
   } catch (e) {
     return {}
@@ -103,7 +115,7 @@ export function removeOfflineCompletedJob(assignmentId) {
   try {
     const existing = getOfflineCompletedJobs()
     delete existing[assignmentId]
-    localStorage.setItem(KEYS.OFFLINE_COMPLETED_JOBS, JSON.stringify(existing))
+    storage.setItem(KEYS.OFFLINE_COMPLETED_JOBS, JSON.stringify(existing))
   } catch (e) {
     console.error('[LocalStorageService] Failed to remove offline completed job:', e)
   }

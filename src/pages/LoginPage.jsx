@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { isDemoMode } from '../demo/mode.js'
 import { supabase } from '../supabase/client'
 import { LanguageSelector } from '../components/LanguageSelector'
 import { useLanguage } from '../hooks/useLanguage'
@@ -62,6 +63,11 @@ export const LoginPage = () => {
           <p style={{ fontSize: '14px', color: '#6B7280', margin: '6px 0 0', fontWeight: '500' }}>Smart Waste Collection System</p>
         </div>
       </div>
+      {isDemoMode && <div className="rounded-xl bg-green-50 border border-green-200 p-3 mb-4 text-sm text-green-900">
+        <p className="font-bold">Demo mode · sample data only</p>
+        <p>Choose a driver to fill in the public sample credentials.</p>
+        <div className="flex gap-2 mt-2">{[1,2].map(n => <button type="button" key={n} className="flex-1 rounded-lg bg-white border border-green-300 p-2 font-semibold" onClick={() => { setEmail(`demo.driver${n}@example.test`); setPassword('Demo1234!') }}>Demo Driver {n}</button>)}</div>
+      </div>}
       <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <label style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>{t('email')}</label>
@@ -85,7 +91,7 @@ export const LoginPage = () => {
           {loading ? t('loggingIn') : t('login')}
         </button>
       </form>
-      <Link to="/demo" style={{ display: 'block', textAlign: 'center', color: '#153010', fontWeight: 700, textDecoration: 'underline', padding: '22px 0' }}>Explore interactive demo</Link>
+      <a href={isDemoMode ? "/login" : "/demo"} style={{ display: 'block', textAlign: 'center', color: '#153010', fontWeight: 700, textDecoration: 'underline', padding: '22px 0' }}>{isDemoMode ? "Back to official driver login" : "Explore interactive demo"}</a>
       <div style={{ marginTop: 'auto', textAlign: 'center', padding: '32px 0 max(env(safe-area-inset-bottom), 24px)', fontSize: '12px', color: '#9CA3AF' }}>
         Municipal Corporation – Driver Portal
       </div>

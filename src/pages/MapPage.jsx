@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline } from 'react-leaflet'
 import L from 'leaflet'
 import { AppContext } from '../App'
+import { isDemoMode } from '../demo/mode.js'
 import { uploadLocation } from '../services/LocationService'
 import { calculateDistance, formatDistance, estimateETA } from '../services/DistanceCalculator'
 import { MapPin, RefreshCw, AlertTriangle, Navigation, Gauge } from 'lucide-react'
@@ -32,7 +33,7 @@ function LiveCenter({ lat, lng }) {
 }
 
 export const MapPage = () => {
-  const { driver, activeAssignment, t } = useContext(AppContext)
+  const { driver, activeAssignment, driverLocation, t } = useContext(AppContext)
   const navigate = useNavigate()
 
   const [gpsState, setGpsState] = useState('waiting')
@@ -47,6 +48,7 @@ export const MapPage = () => {
   const hasAssignment = !!activeAssignment
 
   const initGps = () => {
+    if (isDemoMode) { setGpsState("granted"); setLocalLocation(driverLocation); return }
     if (watchRef.current !== null) { navigator.geolocation?.clearWatch(watchRef.current); watchRef.current = null }
     setGpsState('waiting')
     if (!navigator.geolocation) {
@@ -72,6 +74,8 @@ export const MapPage = () => {
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     )
   }
+
+  useEffect(() => { if (isDemoMode) setLocalLocation(driverLocation) }, [driverLocation])
 
   const startContinuousTracking = () => {
     if (watchRef.current !== null) navigator.geolocation.clearWatch(watchRef.current)

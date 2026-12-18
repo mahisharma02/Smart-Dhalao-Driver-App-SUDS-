@@ -2,6 +2,8 @@ import React, { useContext, useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
+import { isDemoMode } from '../demo/mode.js'
+import { supabase } from '../supabase/client'
 import { AppContext } from '../App'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { logNavigationStarted, markArrived } from '../services/AssignmentEngine'
@@ -87,6 +89,7 @@ export const ActiveTripPage = () => {
       }
       setNavStarted(true)
     }
+    if (isDemoMode) { supabase.travel(); return }
     const url = `https://maps.google.com/maps?daddr=${tLat},${tLon}`
     window.open(url, '_blank')
   }
@@ -346,6 +349,16 @@ export const ActiveTripPage = () => {
         />
 
         <div className="flex flex-col gap-4 mt-auto mb-safe-bottom mb-6">
+          {isDemoMode && <button disabled={isUploading} className="btn-secondary w-full h-12 rounded-xl" onClick={async () => {
+            const canvas = document.createElement('canvas')
+            canvas.width = 640; canvas.height = 400
+            const ctx = canvas.getContext('2d')
+            ctx.fillStyle = '#e8efe7'; ctx.fillRect(0,0,640,400)
+            ctx.fillStyle = '#153010'; ctx.font = 'bold 28px sans-serif'; ctx.fillText('DEMO COLLECTION PROOF', 60,180)
+            ctx.font = '20px sans-serif'; ctx.fillText('Synthetic sample – no real collection', 60,220)
+            const blob = await new Promise(resolve => canvas.toBlob(resolve,'image/jpeg'))
+            if (blob) handleFileSelect({target:{files:[new File([blob],'sample-proof.jpg',{type:'image/jpeg'})],value:''}})
+          }}>Use sample proof photo</button>}
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
@@ -464,7 +477,7 @@ export const ActiveTripPage = () => {
           ) : (
             <button onClick={handleOpenNavigation} className="btn-primary w-full h-14 rounded-[16px] text-[16px] shadow-sm">
               <Navigation size={20} />
-              {t('openNavigation')}
+              {isDemoMode ? 'Simulate navigation' : t('openNavigation')}
             </button>
           )}
         </div>

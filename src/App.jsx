@@ -11,7 +11,7 @@ import { AssignmentPopup } from './components/AssignmentPopup'
 import { ConnectionStatus } from './components/ConnectionStatus'
 import { SplashScreen } from './pages/SplashScreen'
 import { LoginPage } from './pages/LoginPage'
-import { DemoPage } from './pages/DemoPage'
+import { isDemoMode } from './demo/mode.js'
 import { HomePage } from './pages/HomePage'
 import { MapPage } from './pages/MapPage'
 import { HistoryPage } from './pages/HistoryPage'
@@ -108,10 +108,9 @@ export default function App() {
   const shellContext = useMemo(() => ({ lang, setLang, t }), [lang, setLang, t])
 
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={isDemoMode ? "/demo" : undefined}>
       <Routes>
-        <Route path="/" element={<SplashScreen />} />
-        <Route path="/demo" element={<DemoPage />} />
+        <Route path="/" element={isDemoMode ? <Navigate to="/login" replace /> : <SplashScreen />} />
 
         <Route path="/login" element={
           <AppContext.Provider value={shellContext}>

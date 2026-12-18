@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { isDemoMode } from '../demo/mode.js'
+import { supabase } from '../supabase/client'
 import { startWatching, stopWatching, uploadLocation } from '../services/LocationService'
 
 /**
@@ -20,6 +22,7 @@ export const useLocation = (driverId) => {
   }, [])
 
   useEffect(() => {
+    if (isDemoMode) return supabase.subscribePosition(setLocation)
     startWatching(handleUpdate)
     return () => stopWatching()
   }, [handleUpdate])

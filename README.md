@@ -21,17 +21,17 @@ No registration or installation required. Use either public demo-only login:
 
 1. Sign in as Driver 1 and click **Simulate 80% fill**.
 2. Reject the assignment to demonstrate nearest-driver reassignment.
-3. Sign out and sign in as Driver 2 in the same tab (or select Driver B).
-4. Accept the pending assignment, simulate arrival, attach sample proof and complete collection.
-5. Open **Trip history** to see the completed task.
+3. Open **Profile**, select **Logout**, then sign in as Driver 2 in the same tab.
+4. Accept the pending assignment, click **Simulate navigation**, then **Arrived at Dhalao**, upload a sample proof photo, and complete collection.
+5. Open **History** and **Performance** to see the completed task and monthly count.
 
-Use the **/demo** route, not the production **/login** route. The demo is a client-side simulation using synthetic data held in browser memory; the sample sign-ins select fictional driver personas, not Supabase accounts. It does not query or modify municipal records, request device location, upload real photos, or dispatch real drivers. Reloading resets the demo.
+Use the **/demo** route, not the production **/login** route. The demo uses the same React login, Home, notification popup, Map, Active Trip, History, Performance and Profile screens as the official driver portal, with a separate client-side simulation using synthetic data; the sample sign-ins select fictional driver personas, not Supabase accounts. It does not query or modify municipal records, request device location, send photos to remote storage, or dispatch real drivers. Reloading resets the demo.
 
 The separate production driver portal requires an approved real driver account. No production account credentials are published. The audited operational backend candidate has not been promoted to production.
 
 ## Screenshots
 
-The following are actual browser screenshots captured from the candidate branch. Screens other than driver login show the isolated demo, not a live municipal collection.
+The following screenshots were captured before the shared-screen demo update. They illustrate the earlier isolated demo prototype, not a live municipal collection; the current demo now uses the official driver screens.
 
 <table>
 <tr><th>Driver login</th><th>Driver dashboard (demo)</th><th>Assignment request (demo)</th></tr>
@@ -109,7 +109,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://localhost:5173/demo** for the isolated demo on the default branch. Click **Enter demo driver session**, then **Simulate 80% fill**. Accept the request and simulate arrival, attach sample proof and complete the collection. Alternatively, reject or expire it and switch to the next driver. Use Trip history to view completed demo tasks.
+Open **http://localhost:5173/demo** for the isolated demo on the default branch. Select **Demo Driver 1**, then sign in, then **Simulate 80% fill**. Accept the request and simulate arrival, attach sample proof and complete the collection. Alternatively, reject or expire it and switch to the next driver. Use Trip history to view completed demo tasks.
 
 ### Login with a real test driver
 
@@ -200,7 +200,7 @@ On Windows use `gradlew.bat assembleDebug`. CI can upload a debug artifact witho
 
 ## Verification and release status
 
-The audited candidate branch passed 50 isolated PostgreSQL cases (five repeated runs), 16 Chromium integration cases and 9 original unit regression tests. Six additional demo reducer tests and a browser demo scenario passed separately. A production-mode web build succeeded.
+The audited candidate branch passed 50 isolated PostgreSQL cases (five repeated runs), 16 Chromium integration cases and 9 original unit regression tests. Six additional demo reducer tests and an earlier browser demo scenario passed separately. The shared-screen demo update passes two additional adapter integration tests. A production-mode web build succeeded.
 
 The production database migrations and audited operational backend release have **not** been applied. The demo-only route is independent. Real Supabase Auth/Storage/Realtime, external sensor/officer integration and Android APK behavior require final verification. Do not describe this candidate as a fully production-certified system.
 

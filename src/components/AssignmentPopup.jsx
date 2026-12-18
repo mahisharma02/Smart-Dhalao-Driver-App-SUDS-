@@ -5,6 +5,8 @@ import { acceptAssignment, rejectAssignment } from '../services/AssignmentEngine
 import { formatDistance, estimateETA, calculateDistance } from '../services/DistanceCalculator'
 import { AlertTriangle, MapPin, X, Check } from 'lucide-react'
 
+import { isDemoMode } from '../demo/mode.js'
+import { supabase } from '../supabase/client'
 import { notificationSecondsLeft } from '../utils/notificationState'
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -116,6 +118,7 @@ export const AssignmentPopup = ({ assignment: notification, onDismiss }) => {
         </div>
 
         <div className="p-5">
+          {isDemoMode && <button className="text-xs underline text-text-muted mb-3" onClick={() => supabase.expireCurrent()}>Simulate request expiry</button>}
           {/* Address */}
           <div className="flex gap-3 items-start mb-4">
             <div className="w-10 h-10 rounded-[12px] bg-red-50 flex items-center justify-center shrink-0">

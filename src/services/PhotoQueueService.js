@@ -1,9 +1,10 @@
+import { demoNamespace } from '../demo/mode.js'
 /**
  * PhotoQueueService.js
  * Uses IndexedDB to safely store photo Blobs offline.
  */
 
-const DB_NAME = 'DhalaoOfflinePhotoDB'
+const DB_NAME = demoNamespace + 'DhalaoOfflinePhotoDB'
 const DB_VERSION = 1
 const STORE_NAME = 'offline_photos'
 
