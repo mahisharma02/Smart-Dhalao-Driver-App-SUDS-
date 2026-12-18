@@ -45,9 +45,20 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Run unit tests
+        run: npm test
+
       - name: Build Vite web app
         run: npm run build
 
+
+      - name: Run isolated demo browser test
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4192 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4192/demo > /dev/null && break; sleep 1; done
+          node tests/demo-browser.mjs
 
       - name: Sync Capacitor Android
         run: npx cap sync android
@@ -55,20 +66,59 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
 
+      - name: Determine signing mode
+        id: signing
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [[ -n "$KEYSTORE" && -n "$STORE_PASS" && -n "$KEY_PASS" && -n "$KEY_ALIAS" ]]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing secrets not configured; only a debug APK will be built and no production release published."
+          fi
+
       - name: Build Release APK
+        if: steps.signing.outputs.signed == 'true'
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Sign and verify release APK
+        if: steps.signing.outputs.signed == 'true'
         env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
-          JAVA_HOME: ${{ env.JAVA_HOME }}
-
-      - name: Locate and Copy APK
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          echo "Finding all APKs in android/app/build/outputs:"
-          find android/app/build/outputs -name "*.apk"
-          cp android/app/build/outputs/apk/release/app-release-unsigned.apk ./Smart-Dhalao-Driver-v1.0.apk
+          set -euo pipefail
+          umask 077
+          ks="$RUNNER_TEMP/suds-release.jks"
+          trap 'rm -f "$ks"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$ks"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/zipalign" -P 16 -f -v 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$ks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out Smart-Dhalao-Driver-v1.0.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --verbose Smart-Dhalao-Driver-v1.0.apk
 
-      - name: Upload Release APK artifact
+      - name: Build debug APK without production signing secrets
+        if: steps.signing.outputs.signed == 'false'
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Upload debug artifact (not a production release)
+        if: steps.signing.outputs.signed == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Smart-Dhalao-Driver-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload verified Release APK artifact
+        if: steps.signing.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Smart-Dhalao-Driver-v1.0-release
@@ -76,7 +126,8 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
-      - name: Publish to GitHub Releases
+      - name: Publish signed APK to GitHub Releases
+        if: steps.signing.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0
@@ -84,6 +135,6 @@ jobs:
           draft: false
           prerelease: false
           files: Smart-Dhalao-Driver-v1.0.apk
-          body: Smart Dhalao Driver App v1.0 - Production release. Download and install on Android. Enable Install Unknown Apps in Settings first.
+          body: Smart Dhalao Driver App v1.0 - signed APK.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -24,3 +24,8 @@ If you are developing a production application, we recommend using TypeScript wi
 - Administrative/testing scripts must receive `SUPABASE_SERVICE_ROLE_KEY` and/or `SUDS_TEST_PASSWORD` from a private environment. Rotate any previously exposed credentials; removing them from the current source does not remove them from Git history.
 - SQL migration `src/database/phase21_release_rejected_driver.sql` is a separate backend repair for databases migrated through Phase 20. It releases reserved drivers after rejected/expired/cancelled work and prevents cron from expiring already-accepted assignments. Test against a staging database before applying it in Supabase. It is not executed automatically by Vercel.
 - Verify with a test driver and test dhalao: sign in, change availability, trigger a fill level above the threshold, accept/reject/expire a request, mark arrival, upload photo proof, complete the collection, and retry queued work after restoring the network. Do not run root reset or recovery scripts against production data.
+
+
+## Interactive recruiter demo
+
+Visit https://smart-dhalao-driver-app-suds.vercel.app/demo and select **Enter demo driver session**. This sandbox deliberately uses synthetic data in browser memory, not a production Supabase user. Try the 80% threshold, accept or reject, change the selected demo driver, simulate arrival, attach sample proof and complete the collection. No real driver information or production assignments are accessed. The operational backend remains separate; the audited backend migration candidate is on the `fix/audit-hardened` branch pending production verification.
