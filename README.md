@@ -31,21 +31,19 @@ The separate production driver portal requires an approved real driver account. 
 
 ## Screenshots
 
-The following screenshots were captured before the shared-screen demo update. They illustrate the earlier isolated demo prototype, not a live municipal collection; the current demo now uses the official driver screens.
+Actual screenshots captured from the updated [live demo](https://smart-dhalao-driver-app-suds.vercel.app/demo) in a mobile-width view. The demo uses the official driver app interface with simulated sensor readings, GPS, driver personas and sample photo proof. No real municipal records or personal collection photographs are shown.
 
 <table>
-<tr><th>Driver login</th><th>Driver dashboard (demo)</th><th>Assignment request (demo)</th></tr>
-<tr>
-<td><img src="docs/screenshots/driver-login.png" width="220" alt="Driver login page"></td>
-<td><img src="docs/screenshots/demo-dashboard.png" width="220" alt="Demo availability and sensor dashboard"></td>
-<td><img src="docs/screenshots/demo-assignment.png" width="220" alt="Demo nearest-driver assignment"></td>
-</tr>
-<tr><th>Collection proof (demo)</th><th>Trip history (demo)</th><th> </th></tr>
-<tr>
-<td><img src="docs/screenshots/demo-collection.png" width="220" alt="Demo arrival and sample proof confirmation"></td>
-<td><img src="docs/screenshots/demo-trip-history.png" width="220" alt="Demo completed collection history"></td>
-<td></td>
-</tr>
+<tr><th>Driver login</th><th>Driver dashboard</th></tr>
+<tr><td align="center"><img src="docs/screenshots/driver-login.jpg" width="220" alt="Demo driver login"></td><td align="center"><img src="docs/screenshots/demo-dashboard.jpg" width="220" alt="Driver availability dashboard"></td></tr>
+<tr><th>Assignment notification</th><th>Active trip and navigation</th></tr>
+<tr><td align="center"><img src="docs/screenshots/demo-notification.jpg" width="220" alt="New assignment notification with acceptance countdown"></td><td align="center"><img src="docs/screenshots/demo-active-trip.jpg" width="220" alt="Active trip with map and navigation"></td></tr>
+<tr><th>Photo upload options</th><th>Photo uploaded successfully</th></tr>
+<tr><td align="center"><img src="docs/screenshots/demo-photo-upload.jpg" width="220" alt="Collection verification and photo upload options"></td><td align="center"><img src="docs/screenshots/demo-photo-success.jpg" width="220" alt="Uploaded sample proof and completion action"></td></tr>
+<tr><th>Collection completed</th><th>Trip history</th></tr>
+<tr><td align="center"><img src="docs/screenshots/demo-completed.jpg" width="220" alt="Trip completion, zero fill and available driver"></td><td align="center"><img src="docs/screenshots/demo-trip-history.jpg" width="220" alt="Completed trip history"></td></tr>
+<tr><th>Monthly performance</th><th>Driver profile</th></tr>
+<tr><td align="center"><img src="docs/screenshots/demo-performance.jpg" width="220" alt="Monthly completed tasks and performance"></td><td align="center"><img src="docs/screenshots/demo-profile.jpg" width="220" alt="Demo driver profile and availability"></td></tr>
 </table>
 
 ## Key capabilities
