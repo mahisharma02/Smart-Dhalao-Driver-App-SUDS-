@@ -22,7 +22,7 @@ export const HomePage = () => {
     if (driver) cacheDriverProfile(driver)
 
     const checkQueue = async () => {
-      const actions = await getAllOfflineActions()
+      const actions = await getAllOfflineActions(driver?.id)
       setOfflineCount(actions.length)
     }
     checkQueue()

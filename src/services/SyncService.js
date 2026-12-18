@@ -13,6 +13,7 @@ import { supabase } from '../supabase/client'
 
 let isSyncing = false
 let syncListeners = []
+let currentDriverId = null
 
 export function subscribeSyncProgress(callback) {
   syncListeners.push(callback)
@@ -31,8 +32,8 @@ function notifySyncState(state) {
   })
 }
 
-export async function processQueue() {
-  if (!isOnline() || isSyncing) return { success: true, processedCount: 0 }
+export async function processQueue(driverId = currentDriverId) {
+  if (!driverId || !supabase || !isOnline() || isSyncing) return { success: true, processedCount: 0 }
 
   isSyncing = true
   notifySyncState({ isSyncing: true, currentStep: 'Fetching pending queue...' })
@@ -41,7 +42,7 @@ export async function processQueue() {
 
   try {
     const actions = await getAllOfflineActions()
-    const pendingActions = actions.filter((a) => a.status === 'pending' || a.status === 'failed')
+    const pendingActions = actions.filter(a => a.driverId === driverId && ['pending', 'failed', 'syncing'].includes(a.status))
 
     if (pendingActions.length === 0) {
       isSyncing = false
@@ -50,6 +51,7 @@ export async function processQueue() {
     }
 
     for (let i = 0; i < pendingActions.length; i++) {
+      if (currentDriverId !== driverId) break
       const action = pendingActions[i]
       notifySyncState({
         isSyncing: true,
@@ -78,23 +80,25 @@ async function syncSingleAction(action) {
 
   try {
     // 1. Check if assignment is ALREADY completed on backend (Idempotency Guard)
-    const { data: assignmentCheck } = await supabase
+    const { data: assignmentCheck, error: assignmentError } = await supabase
       .from('assignments')
-      .select('status')
-      .eq('id', assignmentId)
+      .select('status, driver_id, dhalao_id, collection_proofs(id, verification_status)')
+      .eq('id', assignmentId).eq('driver_id', driverId)
       .single()
 
-    if (assignmentCheck && assignmentCheck.status === 'completed') {
+    if (assignmentError || !assignmentCheck || assignmentCheck.dhalao_id !== dhalaoId) throw new Error('Unable to verify assignment ownership on server.')
+    if (assignmentCheck.status === 'completed') {
       console.log(`[SyncService] Assignment ${assignmentId} already completed on server. Cleaning up local queue.`)
       await removeOfflineAction(actionId, assignmentId)
       return
     }
 
     // 2. Upload photos if stored offline
-    let uploadedProofId = null
+    if (!['accepted', 'arrived'].includes(assignmentCheck.status)) throw new Error('Assignment is no longer active.')
+    let uploadedProofId = assignmentCheck.collection_proofs?.find(p => p.verification_status !== 'rejected')?.id ?? null
     const photos = await getPhotosForAssignment(assignmentId)
 
-    for (const photo of photos) {
+    for (const photo of uploadedProofId ? [] : photos) {
       if (!photo.blob) continue
 
       // Convert Blob back to File
@@ -110,16 +114,16 @@ async function syncSingleAction(action) {
         driverId,
         dhalaoId,
         photoUrl: publicUrl,
-        latitude: latitude || photo.metadata?.latitude,
-        longitude: longitude || photo.metadata?.longitude,
+        latitude: latitude ?? photo.metadata?.latitude,
+        longitude: longitude ?? photo.metadata?.longitude,
         distanceFromDhalao: distanceKm,
       })
 
-      if (proofRes && proofRes.id) {
-        uploadedProofId = proofRes.id
-      }
+      if (proofRes.error || !proofRes.data?.id) throw new Error(proofRes.error?.message || 'Could not save proof.')
+      uploadedProofId = proofRes.data.id
     }
 
+    if (!uploadedProofId) throw new Error('A collection photograph is required before completing this job.')
     // 3. Call complete_collection RPC
     const { data: rpcRes, error: rpcErr } = await supabase.rpc('complete_collection', {
       p_assignment_id: assignmentId,
@@ -143,10 +147,15 @@ async function syncSingleAction(action) {
   }
 }
 
-// Auto-trigger sync when network status changes to online
-subscribeNetworkChange((online) => {
-  if (online) {
-    console.log('[SyncService] Network restored. Triggering background queue sync...')
-    processQueue()
+// Start only after a verified driver signs in. Scope sync to that driver's queue.
+export function startQueueSync(driverId) {
+  if (!driverId) return () => {}
+  currentDriverId = driverId
+  const unsubscribe = subscribeNetworkChange(online => {
+    if (online) void processQueue(driverId)
+  })
+  return () => {
+    unsubscribe()
+    if (currentDriverId === driverId) currentDriverId = null
   }
-})
+}

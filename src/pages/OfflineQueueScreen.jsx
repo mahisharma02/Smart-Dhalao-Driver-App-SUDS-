@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useContext } from 'react'
+import { AppContext } from '../App'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, RefreshCw, Layers, Image as ImageIcon, AlertCircle, CheckCircle2, Wifi, WifiOff, Trash2 } from 'lucide-react'
 import { getAllOfflineActions, removeOfflineAction } from '../services/OfflineService'
@@ -7,6 +8,7 @@ import { isOnline, subscribeNetworkChange } from '../services/NetworkMonitor'
 
 export const OfflineQueueScreen = () => {
   const navigate = useNavigate()
+  const { driver } = useContext(AppContext)
   const [actions, setActions] = useState([])
   const [loading, setLoading] = useState(true)
   const [online, setOnline] = useState(isOnline())
@@ -14,7 +16,7 @@ export const OfflineQueueScreen = () => {
 
   const loadQueue = async () => {
     setLoading(true)
-    const list = await getAllOfflineActions()
+    const list = await getAllOfflineActions(driver?.id)
     setActions(list)
     setLoading(false)
   }
@@ -30,10 +32,10 @@ export const OfflineQueueScreen = () => {
       unsubNet()
       unsubSync()
     }
-  }, [])
+  }, [driver?.id])
 
   const handleSyncAll = async () => {
-    await processQueue()
+    await processQueue(driver?.id)
     loadQueue()
   }
 

@@ -36,18 +36,21 @@ export async function acceptAssignment(assignmentId, notificationId, driverId, d
     console.log(`[AUDIT] [AssignmentEngine] Accepting assignment ${assignmentId} (Notif: ${notificationId}) for driver ${driverId}`)
 
     // 1. Update assignment
-    const { error: aErr } = await supabase
+    const { data: accepted, error: aErr } = await supabase
       .from('assignments')
       .update({ status: 'accepted', accepted_at: now })
-      .eq('id', assignmentId)
+      .eq('id', assignmentId).eq('driver_id', driverId).eq('status', 'pending')
+      .select('id').maybeSingle()
     if (aErr) { console.error('[AUDIT] [Accept] assignment error:', aErr.message); return { error: aErr } }
+
+    if (!accepted) return { error: { message: 'Assignment is no longer pending.' } }
 
     // 2. Update notification
     const { error: nErr } = await supabase
       .from('notifications')
       .update({ status: 'accepted', is_read: true })
       .eq('id', notificationId)
-    if (nErr) console.error('[AUDIT] [Accept] notification error:', nErr.message)
+    if (nErr) return { error: nErr }
 
     // 3. Update driver status to 'assigned' + availability_mode to 'busy'
     //    Phase 20: busy is set automatically on accept, cleared on complete.
@@ -57,7 +60,7 @@ export async function acceptAssignment(assignmentId, notificationId, driverId, d
       .from('drivers')
       .update({ status: 'assigned', availability_mode: 'busy' })
       .eq('id', driverId)
-    if (dErr) console.error('[AUDIT] [Accept] driver error:', dErr.message)
+    if (dErr) return { error: dErr }
 
     // 4. Log (no dhalaoId/dhalaoName — we don't have it here, that's fine)
     await insertAutomationLog('[Accept] Assignment accepted', {
@@ -86,7 +89,7 @@ export async function rejectAssignment(assignmentId, notificationId, driverId, d
       .from('notifications')
       .update({ status: 'rejected' })
       .eq('id', notificationId)
-    if (nErr) console.error('[AUDIT] Notification update failed', nErr.message);
+    if (nErr) return { error: nErr };
     
     // 2. Update assignment status to rejected (required by user)
     console.log(`[AUDIT] Updating assignment...`);
@@ -94,7 +97,7 @@ export async function rejectAssignment(assignmentId, notificationId, driverId, d
       .from('assignments')
       .update({ status: 'rejected' })
       .eq('id', assignmentId)
-    if (aErr) return console.error('[AUDIT] Assignment update failed', aErr.message);
+    if (aErr) return { error: aErr };
     console.log(`[AUDIT] Assignment updated to rejected`);
 
     // 3. Insert automation log
@@ -105,6 +108,7 @@ export async function rejectAssignment(assignmentId, notificationId, driverId, d
     const { error: rpcErr } = await supabase.rpc('assignNextNearestDriver', { p_assignment_id: assignmentId });
     if (rpcErr) {
       console.error('[AUDIT] Reassignment RPC failed:', rpcErr.message);
+      return { error: rpcErr };
     } else {
       console.log('[AUDIT] Reassignment RPC executed successfully');
     }
@@ -195,7 +199,7 @@ export async function submitCollectionProof({ assignmentId, driverId, dhalaoId, 
       longitude,
       distance_from_dhalao: distanceFromDhalao,
       verification_status: 'uploaded',
-    })
+    }).select('id, photo_url, verification_status').single()
     
   if (error) {
     console.error('[SubmitProof] error:', error.message)
@@ -217,6 +221,8 @@ export async function simulateCollectionCompleted({ assignmentId, dhalaoId, driv
   console.log('  Proof ID:     ', proofId || '(none)')
   console.log('  Fill before:  ', fillLevelBefore + '%')
   console.log('  Distance:     ', distanceKm, 'km')
+
+  if (!proofId) return { error: { message: 'Upload collection proof before completing the trip.' } }
 
   if (!assignmentId || !driverId || !dhalaoId) {
     const msg = `Missing required IDs — assignmentId:${assignmentId} driverId:${driverId} dhalaoId:${dhalaoId}`

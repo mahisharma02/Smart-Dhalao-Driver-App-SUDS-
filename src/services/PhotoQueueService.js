@@ -42,8 +42,9 @@ export async function savePhotoLocally({ photoId, assignmentId, photoType = 'pro
       createdAt: new Date().toISOString()
     }
     const req = store.put(record)
-    req.onsuccess = () => resolve(photoId)
-    req.onerror = () => reject(req.error)
+    tx.oncomplete = () => resolve(photoId)
+    tx.onerror = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error || new Error('Photo transaction aborted'))
   })
 }
 

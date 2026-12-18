@@ -1,38 +1,57 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../supabase/client'
 import { getDriverByAuthId } from '../services/driverService'
+import { cacheDriverProfile, getCachedDriverProfile } from '../services/LocalStorageService'
 
 export const useDriver = (authUserId) => {
   const [driver, setDriver] = useState(null)
-  const [loading, setLoading] = useState(false)
+  const [resolvedUser, setResolvedUser] = useState(null)
+  const [loading, setLoading] = useState(Boolean(authUserId))
   const [error, setError] = useState(null)
+  const version = useRef(0)
 
   const fetchDriver = useCallback(async () => {
-    if (!authUserId) { setDriver(null); return }
+    const request = ++version.current
+    if (!authUserId) { setDriver(null); setResolvedUser(null); setLoading(false); return }
     setLoading(true)
     setError(null)
+    const cached = getCachedDriverProfile()
+    if (!navigator.onLine && cached?.auth_user_id === authUserId) {
+      setDriver(cached); setResolvedUser(authUserId); setLoading(false); return
+    }
 
+    try {
     const { data, error } = await getDriverByAuthId(authUserId)
+    if (request !== version.current) return
 
     if (error) {
       setError(error.code === 'PGRST116' ? 'NO_DRIVER_PROFILE' : error.message)
       setDriver(null)
     } else {
       setDriver(data)
+      cacheDriverProfile(data)
     }
-    setLoading(false)
+    } catch (err) {
+      if (request === version.current) { setDriver(null); setError(err.message || 'Could not load driver profile') }
+    } finally { if (request === version.current) { setResolvedUser(authUserId); setLoading(false) } }
   }, [authUserId])
 
-  useEffect(() => { fetchDriver() }, [fetchDriver])
+  useEffect(() => { fetchDriver(); return () => { version.current++ } }, [fetchDriver])
+
+  useEffect(() => {
+    window.addEventListener('online', fetchDriver)
+    return () => window.removeEventListener('online', fetchDriver)
+  }, [fetchDriver])
 
   // Subscribe to real-time driver updates (status & availability_mode changes from other sessions)
   useEffect(() => {
     if (!authUserId) return
 
     let channel = null
+    let disposed = false
 
     getDriverByAuthId(authUserId).then(({ data }) => {
-      if (!data?.id) return
+      if (disposed || !data?.id) return
 
       const channelName = `driver-self-update-${data.id}-${Math.random().toString(36).substring(7)}`
       channel = supabase
@@ -47,12 +66,13 @@ export const useDriver = (authUserId) => {
         )
       
       channel.subscribe()
-    })
+    }).catch(console.warn)
 
     return () => {
+      disposed = true
       if (channel) supabase.removeChannel(channel)
     }
   }, [authUserId])
 
-  return { driver, loading, error, refetch: fetchDriver, setDriver }
+  return { driver: driver?.auth_user_id === authUserId ? driver : null, loading: loading || Boolean(authUserId && resolvedUser !== authUserId), error, refetch: fetchDriver, setDriver }
 }

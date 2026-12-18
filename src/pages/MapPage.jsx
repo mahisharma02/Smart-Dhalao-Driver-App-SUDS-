@@ -37,6 +37,8 @@ export const MapPage = () => {
 
   const [gpsState, setGpsState] = useState('waiting')
   const [localLocation, setLocalLocation] = useState(null)
+  const watchRef = useRef(null)
+  const mounted = useRef(false)
   
   const dhalao = activeAssignment?.dhalaos
   const tLat = dhalao?.latitude
@@ -45,6 +47,7 @@ export const MapPage = () => {
   const hasAssignment = !!activeAssignment
 
   const initGps = () => {
+    if (watchRef.current !== null) { navigator.geolocation?.clearWatch(watchRef.current); watchRef.current = null }
     setGpsState('waiting')
     if (!navigator.geolocation) {
       setGpsState('error')
@@ -53,11 +56,13 @@ export const MapPage = () => {
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (!mounted.current) return
         setGpsState('granted')
         handleNewPosition(pos)
         startContinuousTracking()
       },
       (err) => {
+        if (!mounted.current) return
         if (err.code === 1) {
           setGpsState('denied')
         } else {
@@ -69,7 +74,8 @@ export const MapPage = () => {
   }
 
   const startContinuousTracking = () => {
-    navigator.geolocation.watchPosition(
+    if (watchRef.current !== null) navigator.geolocation.clearWatch(watchRef.current)
+    watchRef.current = navigator.geolocation.watchPosition(
       (pos) => handleNewPosition(pos),
       (err) => console.error('Watch position error:', err),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
@@ -85,7 +91,9 @@ export const MapPage = () => {
   }
 
   useEffect(() => {
+    mounted.current = true
     initGps()
+    return () => { mounted.current = false; if (watchRef.current !== null) navigator.geolocation?.clearWatch(watchRef.current); watchRef.current = null }
   }, [])
 
   const dLat = localLocation?.latitude

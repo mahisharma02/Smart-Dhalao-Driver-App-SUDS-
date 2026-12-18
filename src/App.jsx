@@ -1,7 +1,5 @@
-import React, { createContext, useMemo, useCallback } from 'react'
+import React, { createContext, useMemo, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { useAuth } from './hooks/useAuth'
-import { useDriver } from './hooks/useDriver'
 import { useAssignments } from './hooks/useAssignments'
 import { useLanguage } from './hooks/useLanguage'
 import { useRealtime } from './hooks/useRealtime'
@@ -9,7 +7,6 @@ import { useNotifications } from './hooks/useNotifications'
 import { useLocation } from './hooks/useLocation'
 import { useActiveAssignment } from './hooks/useActiveAssignment'
 import { BottomNav } from './components/BottomNav'
-import { LoadingSpinner } from './components/LoadingSpinner'
 import { AssignmentPopup } from './components/AssignmentPopup'
 import { ConnectionStatus } from './components/ConnectionStatus'
 import { SplashScreen } from './pages/SplashScreen'
@@ -23,7 +20,7 @@ import { PerformancePage } from './pages/PerformancePage'
 import { ActiveTripPage } from './pages/ActiveTripPage'
 import { OfflineQueueScreen } from './pages/OfflineQueueScreen'
 import { ProtectedRoute } from './components/ProtectedRoute'
-import { supabase } from './supabase/client'
+import { startQueueSync } from './services/SyncService'
 
 export const AppContext = createContext(null)
 
@@ -39,19 +36,19 @@ function AppShell({ children }) {
 }
 
 // 🔒 Inner app (receives session, user, and driver from ProtectedRoute)
-function AuthenticatedApp({ session, user, driver: initialDriver }) {
+function AuthenticatedApp({ session, user, driver: initialDriver, setDriver }) {
   const assignmentData = useAssignments(initialDriver?.id)
   const { lang, setLang, t } = useLanguage()
   const { location: driverLocation } = useLocation(initialDriver?.id)
   const { activeNotification, dismissNotification } = useNotifications(initialDriver?.id)
   const { activeAssignment, tripCompleted, clearTripCompleted, reload: reloadActiveAssignment } = useActiveAssignment(initialDriver?.id)
 
-  // We manage driver state locally so availability changes propagate instantly via optimistic UI
-  const { driver, setDriver } = useDriver(user?.id)
-  const effectiveDriver = driver ?? initialDriver
+  // ProtectedRoute owns the resolved driver profile; avoid a second fetch and conflicting state.
+  const effectiveDriver = initialDriver
+  useEffect(() => startQueueSync(effectiveDriver?.id), [effectiveDriver?.id])
 
   useRealtime(effectiveDriver?.id, {
-    onAssignmentChange: () => { assignmentData.refetch(); reloadActiveAssignment() },
+    onAssignmentChange: () => assignmentData.refetch(),
     onDriverUpdate: (payload) => {
       // Merge realtime driver updates (status, availability_mode, etc.)
       if (payload?.new) {
@@ -81,9 +78,9 @@ function AuthenticatedApp({ session, user, driver: initialDriver }) {
   return (
     <AppContext.Provider value={contextValue}>
       {/* Global overlays */}
-      <ConnectionStatus />
+      <ConnectionStatus driverId={effectiveDriver?.id} />
       {activeNotification && (
-        <AssignmentPopup assignment={activeNotification} onDismiss={dismissNotification} />
+        <AssignmentPopup key={activeNotification.id} assignment={activeNotification} onDismiss={dismissNotification} />
       )}
 
       <Routes>

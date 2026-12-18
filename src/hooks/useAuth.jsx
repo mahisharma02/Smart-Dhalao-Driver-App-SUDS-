@@ -8,23 +8,26 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const handleSession = async (sess) => {
-      if (sess) console.log('SESSION CREATED')
-      setSession(sess)
-    }
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      handleSession(session).then(() => {
-        console.log('AUTH CONTEXT READY')
+    let active = true
+    let receivedEvent = false
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      receivedEvent = true
+      if (active) {
+        setSession(nextSession)
         setLoading(false)
-      })
+      }
     })
-    
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      handleSession(session)
-    })
-    
-    return () => subscription.unsubscribe()
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active || receivedEvent) return
+      if (error) console.warn('Could not restore session:', error.message)
+      setSession(data?.session ?? null)
+    }).catch((error) => {
+      if (active && !receivedEvent) {
+        console.warn('Could not restore session:', error.message)
+        setSession(null)
+      }
+    }).finally(() => { if (active) setLoading(false) })
+    return () => { active = false; subscription.unsubscribe() }
   }, [])
 
   return (

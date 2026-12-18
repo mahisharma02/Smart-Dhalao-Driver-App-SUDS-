@@ -10,7 +10,7 @@ export const ProtectedRoute = ({ children }) => {
   
   // We only fetch the driver if we have a user ID. 
   // If session is null, useDriver shouldn't do anything (or returns null).
-  const { driver, loading: profileLoading, error: driverError, refetch: refetchDriver } = useDriver(user?.id)
+  const { driver, loading: profileLoading, error: driverError, refetch: refetchDriver, setDriver } = useDriver(user?.id)
 
   // 1. Do NOT redirect while ANY loading is true. 
   // Show a loading spinner until BOTH finish.
@@ -62,5 +62,5 @@ export const ProtectedRoute = ({ children }) => {
   // 4. Session exists AND driver profile loaded successfully.
   // Pass the resolved session, user, and driver down to the authenticated app.
   console.log('PROTECTED ROUTE PASSED')
-  return React.cloneElement(children, { session, user, driver })
+  return React.cloneElement(children, { session, user, driver, setDriver })
 }

@@ -1,18 +1,19 @@
 import React, { useState, useEffect, useCallback, useContext } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppContext } from '../App'
-import { acceptAssignment, rejectAssignment, expireAssignment } from '../services/AssignmentEngine'
+import { acceptAssignment, rejectAssignment } from '../services/AssignmentEngine'
 import { formatDistance, estimateETA, calculateDistance } from '../services/DistanceCalculator'
 import { AlertTriangle, MapPin, X, Check } from 'lucide-react'
 
 const pad = (n) => String(n).padStart(2, '0')
 
 export const AssignmentPopup = ({ assignment: notification, onDismiss }) => {
-  const { driver, t, driverLocation } = useContext(AppContext)
+  const { driver, t, driverLocation, reloadActiveAssignment } = useContext(AppContext)
   const navigate = useNavigate()
 
   const [secondsLeft, setSecondsLeft] = useState(300)
   const [acting, setActing] = useState(false)
+  const [actionError, setActionError] = useState(null)
 
   const assignment = notification?.assignments ?? {}
   const dhalao = assignment?.dhalaos ?? {}
@@ -27,10 +28,10 @@ export const AssignmentPopup = ({ assignment: notification, onDismiss }) => {
   
   // Only fall back to DB value if it's a real positive distance (not 0).
   const dbDist = assignment?.distance_km
-  const dbDistValid = dbDist != null && Number(dbDist) > 0.001
+  const dbDistValid = dbDist != null && Number.isFinite(Number(dbDist)) && Number(dbDist) >= 0
   
   // Priority: live GPS → valid DB distance → null (shows "Calculating...")
-  const distKm = (liveDist != null && liveDist > 0.001) 
+  const distKm = (liveDist != null)
     ? liveDist 
     : dbDistValid 
       ? Number(dbDist) 
@@ -42,33 +43,21 @@ export const AssignmentPopup = ({ assignment: notification, onDismiss }) => {
     if (!notification) return
     console.log('[AUDIT] [AssignmentPopup] Popup Displayed for notification:', notification.id)
 
-    // Calculate remaining seconds based on expires_at from backend
     const rawTime = notification.expires_at
-    const utcTime = (rawTime && !rawTime.endsWith('Z') && !rawTime.includes('+')) ? `${rawTime}Z` : rawTime
-    const expiryTime = new Date(utcTime).getTime()
-    
-    const initialSeconds = Math.max(0, Math.floor((expiryTime - Date.now()) / 1000))
-    
-    setSecondsLeft(initialSeconds)
-
-    const id = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(id)
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
-
+    const utcTime = rawTime && !/(Z|[+-]\d{2}:?\d{2})$/i.test(rawTime) ? rawTime + 'Z' : rawTime
+    const expiry = Date.parse(utcTime)
+    const tick = () => setSecondsLeft(Number.isFinite(expiry) ? Math.max(0, Math.ceil((expiry - Date.now()) / 1000)) : 0)
+    tick()
+    const id = setInterval(tick, 1000)
     return () => clearInterval(id)
-  }, [notification?.id, notification?.expires_at])
+  }, [notification])
 
   // Removed frontend auto-expire. The backend cron handles this and emits a realtime 'expired' event.
 
   const handleAccept = useCallback(async () => {
-    if (acting || !notification) return
+    if (acting || !notification || !driver?.id || secondsLeft <= 0) return
     console.log('[AUDIT] [AssignmentPopup] Driver accepting notification:', notification.id)
+    setActionError(null)
     setActing(true)
     const { error } = await acceptAssignment(
       assignment.id,
@@ -77,25 +66,28 @@ export const AssignmentPopup = ({ assignment: notification, onDismiss }) => {
       assignment.dhalao_id
     )
     if (!error) {
+      await reloadActiveAssignment()
       onDismiss()
       navigate('/active-trip')
-    }
+    } else setActionError(error.message || 'Unable to accept assignment. Please try again.')
     setActing(false)
-  }, [acting, notification, assignment, driver?.id, navigate, onDismiss])
+  }, [acting, notification, assignment, driver?.id, navigate, onDismiss, reloadActiveAssignment, secondsLeft])
 
   const handleReject = useCallback(async () => {
-    if (acting || !notification) return
+    if (acting || !notification || !driver?.id || secondsLeft <= 0) return
     console.log('[AUDIT] [AssignmentPopup] Driver rejecting notification:', notification.id)
+    setActionError(null)
     setActing(true)
-    await rejectAssignment(
+    const { error } = await rejectAssignment(
       assignment.id,
       notification.id,
       driver.id,
       assignment.dhalao_id
     )
-    onDismiss()
+    if (!error) onDismiss()
+    else setActionError(error.message || 'Unable to reject assignment. Please try again.')
     setActing(false)
-  }, [acting, notification, assignment, driver?.id, onDismiss])
+  }, [acting, notification, assignment, driver?.id, onDismiss, secondsLeft])
 
   if (!notification || !assignment.id) return null
 
@@ -161,15 +153,17 @@ export const AssignmentPopup = ({ assignment: notification, onDismiss }) => {
           <div className="bg-gray-100 rounded-full h-1.5 mb-5 overflow-hidden">
             <div 
               className={`h-full rounded-full transition-all duration-1000 ease-linear ${urgency ? 'bg-danger' : 'bg-success'}`}
-              style={{ width: `${(secondsLeft / 300) * 100}%` }}
+              style={{ width: `${Math.min(100, (secondsLeft / 300) * 100)}%` }}
             />
           </div>
 
+          {actionError && <p role="alert" className="text-danger text-sm mb-3">{actionError}</p>}
+          {secondsLeft === 0 && <p className="text-text-muted text-sm mb-3">Request expired. Waiting for the server to reassign it.</p>}
           {/* Buttons */}
           <div className="flex gap-3">
             <button
               onClick={handleReject}
-              disabled={acting}
+              disabled={acting || secondsLeft <= 0}
               className={`flex-1 h-[52px] bg-red-50 text-danger rounded-[16px] flex items-center justify-center gap-2 text-[16px] font-bold transition-opacity ${acting ? 'opacity-60 cursor-not-allowed' : 'active:bg-red-100'}`}
             >
               <X size={20} />
@@ -177,7 +171,7 @@ export const AssignmentPopup = ({ assignment: notification, onDismiss }) => {
             </button>
             <button
               onClick={handleAccept}
-              disabled={acting}
+              disabled={acting || secondsLeft <= 0}
               className={`flex-[2] h-[52px] bg-success text-white rounded-[16px] flex items-center justify-center gap-2 text-[16px] font-bold shadow-md transition-opacity ${acting ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary-dark active:bg-primary-dark'}`}
             >
               <Check size={20} />

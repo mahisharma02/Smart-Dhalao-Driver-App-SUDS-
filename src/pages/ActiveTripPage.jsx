@@ -41,13 +41,17 @@ export const ActiveTripPage = () => {
   const [uploadError, setUploadError] = useState(null)
   const [validationError, setValidationError] = useState(null)
   const [navStarted, setNavStarted] = useState(false)
+  const [arrivedOffline, setArrivedOffline] = useState(false)
+  const [localProof, setLocalProof] = useState(null)
+  const [completedOnline, setCompletedOnline] = useState(false)
   const [completedOffline, setCompletedOffline] = useState(false)
 
   const fileInputRef = useRef(null)
   const navLoggedRef = useRef(false)
 
   const dhalao = activeAssignment?.dhalaos ?? {}
-  const proofs = activeAssignment?.collection_proofs ?? []
+  const proofs = (activeAssignment?.collection_proofs ?? []).filter(p => p.verification_status !== 'rejected')
+  if (localProof && !proofs.some(p => p.id === localProof.id)) proofs.push(localProof)
   const hasUploadedProof = proofs.length > 0 && proofs[0].verification_status !== 'rejected'
   
   const dLat = driverLocation?.latitude
@@ -60,19 +64,19 @@ export const ActiveTripPage = () => {
 
   // ── Redirect logic ──────────────────────────────────────────
   useEffect(() => {
-    if (!activeAssignment && !tripCompleted && !completedOffline) {
+    if (!activeAssignment && !tripCompleted && !completedOffline && !completedOnline) {
       navigate('/home', { replace: true })
     }
-  }, [activeAssignment, tripCompleted, completedOffline, navigate])
+  }, [activeAssignment, tripCompleted, completedOffline, completedOnline, navigate])
 
   useEffect(() => {
-    if (!tripCompleted) return
+    if (!tripCompleted && !completedOnline) return
     const timer = setTimeout(() => {
       clearTripCompleted()
       navigate('/home', { replace: true })
     }, 5000)
     return () => clearTimeout(timer)
-  }, [tripCompleted, clearTripCompleted, navigate])
+  }, [tripCompleted, completedOnline, clearTripCompleted, navigate])
 
   // ── Actions ────────────────────────────────────────────────
   const handleOpenNavigation = () => {
@@ -88,15 +92,16 @@ export const ActiveTripPage = () => {
   }
 
   const handleArrived = async () => {
-    if (distKm != null && distKm > 0.05) {
-      setValidationError(t('notAtDhalao', 'You must be within 50m of the Dhalao.'))
+    if (distKm == null || distKm > 0.05) {
+      setValidationError(t(distKm == null ? 'gpsUnavailable' : 'notAtDhalao'))
       setTimeout(() => setValidationError(null), 4000)
       return
     }
     if (isOnline()) {
-      await markArrived(activeAssignment.id, driver.id, dhalao.id)
+      const { error } = await markArrived(activeAssignment.id, driver.id, dhalao.id)
+      if (error) setValidationError(error.message || t('error'))
     } else {
-      setNavStarted(true)
+      setArrivedOffline(true)
     }
   }
 
@@ -104,8 +109,8 @@ export const ActiveTripPage = () => {
     const file = e.target.files?.[0]
     if (!file) return
 
-    if (distKm != null && distKm > 0.05) {
-      setValidationError(t('notAtDhalao', 'You must be within 50m of the Dhalao.'))
+    if (distKm == null || distKm > 0.05) {
+      setValidationError(t(distKm == null ? 'gpsUnavailable' : 'notAtDhalao'))
       setTimeout(() => setValidationError(null), 4000)
       return
     }
@@ -131,7 +136,7 @@ export const ActiveTripPage = () => {
 
       if (isOnline()) {
         const publicUrl = await uploadProofToStorage(activeAssignment.id, compressedFile)
-        await submitCollectionProof({
+        const { data, error } = await submitCollectionProof({
           assignmentId: activeAssignment.id,
           driverId: driver.id,
           dhalaoId: dhalao.id,
@@ -140,6 +145,8 @@ export const ActiveTripPage = () => {
           longitude: dLon,
           distanceFromDhalao: distKm
         })
+        if (error) throw error
+        setLocalProof(data)
       } else {
         // 🔴 Queue Offline Completion
         await queueOfflineCompletion(proofData)
@@ -149,14 +156,17 @@ export const ActiveTripPage = () => {
       console.error(err)
       setUploadError(t('uploadFailed', 'Failed to save photo. Please try again.'))
     } finally {
+      e.target.value = ''
       setIsUploading(false)
     }
   }
 
   const handleSimulateSensor = async () => {
+    if (!proofs[0]?.id) { setValidationError('Upload collection proof first.'); return }
     setIsUploading(true)
     setValidationError(null)
 
+    try {
     if (isOnline()) {
       const { error } = await simulateCollectionCompleted({
         assignmentId: activeAssignment.id,
@@ -171,7 +181,7 @@ export const ActiveTripPage = () => {
       setIsUploading(false)
       if (error) {
         setValidationError(error.message || t('error'))
-      }
+      } else setCompletedOnline(true)
     } else {
       // 🔴 Complete Collection Offline
       await queueOfflineCompletion({
@@ -183,11 +193,15 @@ export const ActiveTripPage = () => {
         longitude: dLon || 0,
         distanceKm: distKm || 0,
         fillLevelBefore: fillLevel,
-        notificationId: activeAssignment.notification_id || null
+        notificationId: activeAssignment.notification_id || null,
+        proofId: proofs[0]?.id
       })
       setIsUploading(false)
       setCompletedOffline(true)
     }
+    } catch (error) {
+      setValidationError(error.message || t('error'))
+    } finally { setIsUploading(false) }
   }
 
   // ── SCREENS ────────────────────────────────────────────────
@@ -224,7 +238,7 @@ export const ActiveTripPage = () => {
     )
   }
 
-  if (tripCompleted) {
+  if (tripCompleted || completedOnline) {
     return (
       <div className="h-[100dvh] bg-card flex flex-col items-center justify-center p-8 text-center">
         <div className="w-24 h-24 rounded-full bg-accent flex items-center justify-center mb-6">
@@ -298,7 +312,7 @@ export const ActiveTripPage = () => {
     )
   }
 
-  if (activeAssignment?.status === 'arrived' || navStarted) {
+  if (activeAssignment?.status === 'arrived' || arrivedOffline) {
     return (
       <div className="h-[100dvh] bg-card flex flex-col p-6 pt-safe-top pt-12">
         <button onClick={() => navigate('/home')} className="w-10 h-10 rounded-xl bg-surface flex items-center justify-center mb-6 text-text-main">
@@ -356,14 +370,7 @@ export const ActiveTripPage = () => {
             {t('chooseGallery')}
           </button>
 
-          <button
-            onClick={handleSimulateSensor}
-            disabled={isUploading}
-            className="btn-secondary bg-surface text-primary border-primary border w-full h-14 rounded-[16px] text-[16px] font-bold"
-          >
-            <CheckCircle2 size={20} />
-            {isOnline() ? 'Complete Collection (Sensor)' : 'Mark Collection Complete (Offline)'}
-          </button>
+
         </div>
       </div>
     )

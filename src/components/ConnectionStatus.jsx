@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router-dom'
  * Enhanced ConnectionStatus Banner
  * Displays real-time offline status, sync progress, unsynced queue count, and Retry Sync control.
  */
-export const ConnectionStatus = () => {
+export const ConnectionStatus = ({ driverId }) => {
   const navigate = useNavigate()
   const [isOnline, setIsOnline] = useState(navigator.onLine)
   const [showReconnected, setShowReconnected] = useState(false)
@@ -41,16 +41,16 @@ export const ConnectionStatus = () => {
       unsubSync()
       clearInterval(interval)
     }
-  }, [])
+  }, [driverId])
 
   const fetchQueueCount = async () => {
-    const actions = await getAllOfflineActions()
+    const actions = await getAllOfflineActions(driverId)
     setUnsyncedCount(actions.length)
   }
 
   const handleManualSync = async (e) => {
     e.stopPropagation()
-    await processQueue()
+    await processQueue(driverId)
     fetchQueueCount()
   }
 

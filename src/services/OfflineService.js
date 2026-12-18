@@ -3,8 +3,8 @@
  * Manages the offline action queue in IndexedDB/LocalStorage.
  */
 
-import { savePhotoLocally, getPhotosForAssignment, deletePhotosForAssignment } from './PhotoQueueService'
-import { markAssignmentCompletedOffline, removeOfflineCompletedJob, getOfflineCompletedJobs } from './LocalStorageService'
+import { savePhotoLocally, deletePhotosForAssignment } from './PhotoQueueService'
+import { markAssignmentCompletedOffline, removeOfflineCompletedJob } from './LocalStorageService'
 
 const DB_NAME = 'DhalaoOfflineActionsDB'
 const DB_VERSION = 1
@@ -42,10 +42,13 @@ export async function queueOfflineCompletion({
   distanceKm,
   fillLevelBefore,
   notificationId,
+  proofId,
   beforePhotoBlob,
   afterPhotoBlob,
 }) {
-  const actionId = `completion_${assignmentId}_${Date.now()}`
+  if (!assignmentId || !driverId || !dhalaoId) throw new Error('Missing collection identifiers.')
+  if (!proofId && !afterPhotoBlob && !beforePhotoBlob) throw new Error('A collection photo is required.')
+  const actionId = `completion_${assignmentId}`
   const photosMeta = []
 
   // 1. Save photos if provided
@@ -86,6 +89,7 @@ export async function queueOfflineCompletion({
     distanceKm,
     fillLevelBefore,
     notificationId,
+    proofId,
     photos: photosMeta,
     status: 'pending',
     retryCount: 0,
@@ -99,8 +103,9 @@ export async function queueOfflineCompletion({
     const tx = db.transaction(STORE_NAME, 'readwrite')
     const store = tx.objectStore(STORE_NAME)
     const req = store.put(action)
-    req.onsuccess = () => resolve()
-    req.onerror = () => reject(req.error)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error || new Error('Queue transaction aborted'))
   })
 
   // 4. Mark assignment completed in LocalStorage UI cache
@@ -116,14 +121,14 @@ export async function queueOfflineCompletion({
 /**
  * Get all queued offline actions
  */
-export async function getAllOfflineActions() {
+export async function getAllOfflineActions(driverId) {
   try {
     const db = await openDB()
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly')
       const store = tx.objectStore(STORE_NAME)
       const req = store.getAll()
-      req.onsuccess = () => resolve(req.result || [])
+      req.onsuccess = () => resolve((req.result || []).filter(action => !driverId || action.driverId === driverId))
       req.onerror = () => reject(req.error)
     })
   } catch (e) {

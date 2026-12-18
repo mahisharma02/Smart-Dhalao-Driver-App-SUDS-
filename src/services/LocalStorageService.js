@@ -11,11 +11,11 @@ const KEYS = {
 }
 
 export function cacheActiveAssignment(assignment) {
-  if (!assignment) {
-    localStorage.removeItem(KEYS.ACTIVE_ASSIGNMENT)
-    return
-  }
   try {
+    if (!assignment) {
+      localStorage.removeItem(KEYS.ACTIVE_ASSIGNMENT)
+      return
+    }
     localStorage.setItem(KEYS.ACTIVE_ASSIGNMENT, JSON.stringify({
       data: assignment,
       cachedAt: new Date().toISOString()
@@ -25,12 +25,12 @@ export function cacheActiveAssignment(assignment) {
   }
 }
 
-export function getCachedActiveAssignment() {
+export function getCachedActiveAssignment(driverId) {
   try {
     const raw = localStorage.getItem(KEYS.ACTIVE_ASSIGNMENT)
     if (!raw) return null
     const parsed = JSON.parse(raw)
-    return parsed.data
+    return driverId && parsed.data?.driver_id === driverId ? parsed.data : null
   } catch (e) {
     return null
   }

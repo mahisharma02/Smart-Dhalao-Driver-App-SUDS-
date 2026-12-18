@@ -30,18 +30,14 @@ export const LoginPage = () => {
     setLoading(true)
     setError('')
     
-    // 1. Sign In
-    const loginResult = await supabase.auth.signInWithPassword({ email: email.trim(), password })
-    
-    if (loginResult.error) { 
-      setError(t('invalidCredentials')); 
-      setLoading(false); 
-      return 
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+      if (error) setError(error.status === 400 || error.status === 401 ? t('invalidCredentials') : t('loginError'))
+    } catch {
+      setError(t('loginError'))
+    } finally {
+      setLoading(false)
     }
-    console.log('LOGIN SUCCESS')
-    
-    // We do NOT query the drivers table here. 
-    // ProtectedRoute will handle the driver lookup (single source of truth).
   }
 
   const inputStyle = { width: '100%', fontSize: '16px', border: '1.5px solid #E5E7EB', borderRadius: '14px', backgroundColor: '#F8F9FA', color: '#1F2937', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' }
