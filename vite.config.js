@@ -1,9 +1,17 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
+import { resolveSupabaseConfig, validateSupabaseConfig } from './src/supabase/config.js'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  if (process.env.VERCEL === '1') {
+    const { url, key } = resolveSupabaseConfig(env)
+    const error = validateSupabaseConfig(url, key)
+    if (error) throw new Error('Deployment configuration: ' + error)
+  }
+  return {
   plugins: [
     react(),
     tailwindcss(),
@@ -41,17 +49,10 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'supabase-cache',
-              expiration: { maxEntries: 50, maxAgeSeconds: 300 },
-            },
-          },
-        ],
+        cleanupOutdatedCaches: true,
+        runtimeCaching: [], // Never cache authenticated Supabase responses.
       },
     }),
   ],
+  }
 })

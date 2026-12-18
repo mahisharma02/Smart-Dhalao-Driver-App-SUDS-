@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "cap:sync": "npx cap sync android",
     "cap:open": "npx cap open android",
-    "cap:build": "npm run build && npx cap sync android"
+    "cap:build": "npm run build && npx cap sync android",
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
@@ -42,5 +43,8 @@
     "oxlint": "^1.69.0",
     "puppeteer": "^25.2.1",
     "vite": "^8.1.0"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }

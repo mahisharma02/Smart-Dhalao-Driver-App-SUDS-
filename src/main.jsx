@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 import { AuthProvider } from './hooks/useAuth'
+import { configurationError } from './supabase/client'
+import 'leaflet/dist/leaflet.css'
 import { Capacitor } from '@capacitor/core'
 
 // Initialize Capacitor plugins on native platform
@@ -30,8 +32,18 @@ if (Capacitor.isNativePlatform()) {
   ]).catch(console.error)
 }
 
+// Remove obsolete authenticated-response cache from older deployments.
+if ('caches' in window) window.caches.delete('supabase-cache').catch(console.warn)
+
 createRoot(document.getElementById('root')).render(
-  <StrictMode>
+  configurationError ? (
+    <main style={{ padding: '32px 24px', fontFamily: 'system-ui' }}>
+      <h1>Application configuration unavailable</h1>
+      <p>The deployment is missing valid backend settings. Please contact the administrator.</p>
+      <p>{configurationError}</p>
+      <button onClick={() => location.reload()}>Retry</button>
+    </main>
+  ) : <StrictMode>
     <AuthProvider>
       <App />
     </AuthProvider>
