@@ -58,6 +58,14 @@ jobs:
         run: npm run build
 
 
+      - name: Run isolated demo browser test
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4192 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4192/demo > /dev/null && break; sleep 1; done
+          node tests/demo-browser.mjs
+
       - name: Sync Capacitor Android
         run: npx cap sync android
 

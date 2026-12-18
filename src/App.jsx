@@ -11,6 +11,7 @@ import { AssignmentPopup } from './components/AssignmentPopup'
 import { ConnectionStatus } from './components/ConnectionStatus'
 import { SplashScreen } from './pages/SplashScreen'
 import { LoginPage } from './pages/LoginPage'
+import { DemoPage } from './pages/DemoPage'
 import { HomePage } from './pages/HomePage'
 import { MapPage } from './pages/MapPage'
 import { HistoryPage } from './pages/HistoryPage'
@@ -112,6 +113,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<SplashScreen />} />
+        <Route path="/demo" element={<DemoPage />} />
 
         <Route path="/login" element={
           <AppContext.Provider value={shellContext}>
