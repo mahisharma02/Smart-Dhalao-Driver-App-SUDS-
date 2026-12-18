@@ -200,7 +200,7 @@ On Windows use `gradlew.bat assembleDebug`. CI can upload a debug artifact witho
 
 ## Verification and release status
 
-The audited candidate branch passed 50 isolated PostgreSQL cases (five repeated runs), 16 Chromium integration cases and 9 original unit regression tests. Six additional demo reducer tests and an earlier browser demo scenario passed separately. The shared-screen demo update passes two additional adapter integration tests. A production-mode web build succeeded.
+The audited candidate branch passed 50 isolated PostgreSQL cases (five repeated runs), 16 Chromium integration cases and 9 original unit regression tests. Six additional demo reducer tests and an earlier browser demo scenario passed separately. The shared-screen demo update passes two additional adapter integration tests (17 total unit/adapter tests). Its deployed browser walkthrough was verified: both logins, rejection and reassignment, arrival, sample photo, completion, zero fill, restored availability, history and the monthly count. A production-mode web build succeeded.
 
 The production database migrations and audited operational backend release have **not** been applied. The demo-only route is independent. Real Supabase Auth/Storage/Realtime, external sensor/officer integration and Android APK behavior require final verification. Do not describe this candidate as a fully production-certified system.
 
