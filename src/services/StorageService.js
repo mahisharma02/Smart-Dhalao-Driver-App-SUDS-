@@ -1,11 +1,13 @@
 import { supabase } from '../supabase/client'
-import { insertAutomationLog } from './AssignmentEngine'
+import { validateProofFile } from '../utils/proofValidation'
 
 /**
  * Compresses an image file using native HTML5 Canvas.
  * Target max width/height: 1920px. Target quality: 0.7.
  */
 export const compressImage = (file, maxWidth = 1920, maxHeight = 1920, quality = 0.7) => {
+  const validationError = validateProofFile(file)
+  if (validationError) return Promise.reject(new Error(validationError))
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.readAsDataURL(file)
@@ -32,7 +34,8 @@ export const compressImage = (file, maxWidth = 1920, maxHeight = 1920, quality =
         canvas.width = width
         canvas.height = height
         const ctx = canvas.getContext('2d')
-        ctx.drawImage(img, 0, 0, width, height)
+        if (!ctx) { reject(new Error('Unable to process photo.')); return }
+        try { ctx.drawImage(img, 0, 0, width, height) } catch (error) { reject(error); return }
 
         canvas.toBlob(
           (blob) => {
@@ -41,7 +44,7 @@ export const compressImage = (file, maxWidth = 1920, maxHeight = 1920, quality =
               return
             }
             // Create a new File from the blob
-            const newFile = new File([blob], file.name, {
+            const newFile = new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', {
               type: 'image/jpeg',
               lastModified: Date.now(),
             })
@@ -51,7 +54,7 @@ export const compressImage = (file, maxWidth = 1920, maxHeight = 1920, quality =
           quality
         )
       }
-      img.onerror = (error) => reject(error)
+      img.onerror = () => reject(new Error('The photo could not be decoded.'))
     }
     reader.onerror = (error) => reject(error)
   })

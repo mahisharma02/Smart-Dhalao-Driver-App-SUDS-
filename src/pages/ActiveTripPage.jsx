@@ -154,7 +154,7 @@ export const ActiveTripPage = () => {
       }
     } catch (err) {
       console.error(err)
-      setUploadError(t('uploadFailed', 'Failed to save photo. Please try again.'))
+      setUploadError(err?.message || t('uploadFailed', 'Failed to save photo. Please try again.'))
     } finally {
       e.target.value = ''
       setIsUploading(false)
