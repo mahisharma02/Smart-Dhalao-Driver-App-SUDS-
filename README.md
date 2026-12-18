@@ -75,6 +75,71 @@ flowchart TD
 
 The workflow represents the intended operational design and the audited local candidate. Live service and device verification remain a release gate.
 
+## Algorithms and management logic
+
+### 1. Haversine distance and greedy nearest-driver selection
+
+The dispatch engine uses **Haversine distance** to estimate the shortest surface distance between a driver's GPS coordinates and the dhalao. This is a geographic proximity heuristic, not a road-network shortest-path or traffic-routing algorithm.
+
+For two points with latitude `φ₁, φ₂` and longitude `λ₁, λ₂` (converted from degrees to radians):
+
+```text
+Δφ = φ₂ − φ₁
+Δλ = λ₂ − λ₁
+
+a = sin²(Δφ / 2) + cos(φ₁) × cos(φ₂) × sin²(Δλ / 2)
+c = 2 × atan2(√a, √(1 − a))
+distance_km = 6371 × c
+```
+
+The JavaScript implementation validates latitude and longitude bounds and clamps `a` to the interval [0, 1] to avoid floating-point errors.
+
+**Dispatch algorithm (simplified pseudocode):**
+
+```text
+ON dhalao reaching 80% fill:
+    check for an existing assignment
+    eligible = drivers with available status and valid GPS coordinates
+
+    FOR each driver in eligible:
+        calculate Haversine distance to the dhalao
+
+    sort eligible by distance (ascending)
+    notify the nearest eligible driver
+
+ON rejection or notification expiry:
+    exclude the previous candidate and recheck availability
+    notify the next eligible driver
+    if none remain, wait for an available driver
+
+ON acceptance:
+    mark the driver busy and continue the collection workflow
+```
+
+The SQL workflow builds a **distance-ranked candidate queue** using `ROW_NUMBER() OVER (ORDER BY dist ASC)`. Subsequent requests continue through that queue, skipping drivers who are no longer eligible. The public demo implements the same selection principle in memory using JavaScript filtering and sorting.
+
+For `n` candidate drivers and `m` eligible drivers, filtering and computing distances take O(n) time and ordering takes O(m log m) time in the comparison-sort model. Building the candidate list takes O(m) auxiliary space. These are algorithm-level estimates, not measured database query complexity.
+
+**Example from the demo:** Driver 1 is approximately 445 m away and Driver 2 is approximately 890 m away. Driver 1 receives the first request. If Driver 1 rejects it or the request expires, Driver 2 becomes the next candidate.
+
+**Implementation:** [DistanceCalculator.js](src/services/DistanceCalculator.js) · [SQL candidate queue and reassignment](src/database/phase19_enforce_offline_exclusion.sql) · [Demo dispatch engine](src/demo/client.js)
+
+### 2. Additional algorithms and workflow rules
+
+| Algorithm / technique | Application in SUDS | Implementation |
+|---|---|---|
+| Threshold-crossing detection | Start dispatch when fill crosses from below 80% to at least 80%; the demo prevents a new request while an assignment is active. | [SQL threshold trigger](src/database/phase13_final_notification_fix.sql), [demo engine](src/demo/client.js) |
+| Time-based expiry and sequential reassignment | Calculate remaining time from the expiry timestamp; ignore expired/non-pending notifications and continue to the next eligible driver. | [Notification state](src/utils/notificationState.js), [SQL reassignment](src/database/phase19_enforce_offline_exclusion.sql) |
+| State-transition workflow | Pending → Accepted → Arrived → Completed, with rejection/expiry branches. Driver availability and uploaded proof govern the collection process. | [AssignmentEngine.js](src/services/AssignmentEngine.js), [demo engine](src/demo/client.js) |
+| Geofence-style proximity check | Arrival and proof upload are validated against a 50-metre radius using Haversine distance. | [ActiveTripPage.jsx](src/pages/ActiveTripPage.jsx), [DistanceCalculator.js](src/services/DistanceCalculator.js) |
+| Estimated time of arrival | Approximate ETA = distance ÷ assumed average city speed (25 km/h) × 60, rounded to minutes. This does not account for traffic or road geometry. | [DistanceCalculator.js](src/services/DistanceCalculator.js) |
+| Aspect-ratio-preserving image resizing and JPEG compression | Compress collection proof images to fit within 1920 × 1920 pixels at default JPEG quality 0.7 before uploading. | [StorageService.js](src/services/StorageService.js) |
+| Sequential offline queue processing | On reconnection, process the signed-in driver's pending/failed actions one at a time, check server assignment ownership/status and avoid repeating already-completed jobs. | [SyncService.js](src/services/SyncService.js) |
+| Monthly statistics aggregation | SQL triggers aggregate completed trips by calendar month/year and calculate response, acceptance and distance metrics; the demo tracks synthetic completed jobs. | [Performance SQL](src/database/phase3_migrations.sql), [demo engine](src/demo/client.js) |
+| Collection completion transaction | The completion RPC coordinates assignment completion, fill reset, proof status and driver restoration. | [Completion SQL](src/database/phase10_complete_collection_fix.sql), [AssignmentEngine.js](src/services/AssignmentEngine.js) |
+
+These descriptions document the implementation in the repository, including the historical SQL workflow and public demo. The historical SQL and audited candidate must not be treated as proof that the live operational backend is running every migration; see [verification and release status](#verification-and-release-status).
+
 ## Technology stack
 
 | Layer | Technology |
