@@ -8,13 +8,22 @@ The project explores how sensor-based fill monitoring, location-aware vehicle di
 
 ## Explore the application
 
-The driver portal requires an existing, approved driver account. **No production account credentials are published.** For reviewers and recruiters, the [audited candidate branch](https://github.com/mahisharma02/Smart-Dhalao-Driver-App-SUDS-/tree/fix/audit-hardened) includes a standalone interactive demo at `/demo`. This default branch remains the existing operational frontend; the candidate is not promoted to production.
+The driver portal requires an existing, approved driver account. **No production account credentials are published.** For reviewers and recruiters, this app includes a standalone interactive [demo at /demo](https://smart-dhalao-driver-app-suds.vercel.app/demo). It is separate from the real-driver portal; the audited operational backend candidate is not promoted to production.
 
 | Access | Instructions |
 |---|---|
-| Local demo (recommended for reviewers) | Start the app, visit [http://localhost:5173/demo](http://localhost:5173/demo), select **Enter demo driver session**. No email or password required. |
+| Local demo (recommended for reviewers) | Start the app, visit [http://localhost:5173/demo](http://localhost:5173/demo), select **Enter demo driver session** or use the two sample sign-ins below. |
 | Production driver portal | Sign in at the live URL with an approved driver account issued by the administrator. Contact the project owner for access. |
-| Hosted review environment | Vercel preview deployments may require Vercel sign-in. The production domain does not necessarily contain this branch's demo yet. |
+| Hosted review environment | Vercel preview deployments may require Vercel sign-in. The public production URL provides the separate demo path after deployment. |
+
+Public demo-only credentials (use **/demo**, not /login):
+
+| Persona | Email | Sample password |
+|---|---|---|
+| Demo driver 1 | demo.driver1@example.test | Demo1234! |
+| Demo driver 2 | demo.driver2@example.test | Demo1234! |
+
+The credentials only select synthetic personas in the browser and do not represent Supabase accounts.
 
 The demo uses **synthetic data held only in browser memory**. It demonstrates the workflow without querying the live database or requesting real location, uploading personal photos, or dispatching real drivers. The production system has its own authentication, storage and backend.
 
@@ -192,7 +201,7 @@ On Windows use `gradlew.bat assembleDebug`. CI can upload a debug artifact witho
 
 The audited candidate branch passed 50 isolated PostgreSQL cases (five repeated runs), 16 Chromium integration cases and 9 original unit regression tests. Six additional demo reducer tests and a browser demo scenario passed separately. A production-mode web build succeeded.
 
-The production database migrations and main release have **not** been applied. Real Supabase Auth/Storage/Realtime, external sensor/officer integration and Android APK behavior require final verification. Do not describe this candidate as a fully production-certified system.
+The production database migrations and audited operational backend release have **not** been applied. The demo-only route is independent. Real Supabase Auth/Storage/Realtime, external sensor/officer integration and Android APK behavior require final verification. Do not describe this candidate as a fully production-certified system.
 
 ## Security and privacy
 

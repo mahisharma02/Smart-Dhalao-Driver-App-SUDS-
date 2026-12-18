@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../supabase/client'
 import { LanguageSelector } from '../components/LanguageSelector'
 import { useLanguage } from '../hooks/useLanguage'
@@ -85,6 +85,7 @@ export const LoginPage = () => {
           {loading ? t('loggingIn') : t('login')}
         </button>
       </form>
+      <Link to="/demo" style={{ display: 'block', textAlign: 'center', color: '#153010', fontWeight: 700, textDecoration: 'underline', padding: '22px 0' }}>Explore interactive demo</Link>
       <div style={{ marginTop: 'auto', textAlign: 'center', padding: '32px 0 max(env(safe-area-inset-bottom), 24px)', fontSize: '12px', color: '#9CA3AF' }}>
         Municipal Corporation – Driver Portal
       </div>
