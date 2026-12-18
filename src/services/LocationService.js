@@ -30,6 +30,7 @@ export function startWatching(onUpdate) {
 
 /** Stop watching GPS position. */
 export function stopWatching() {
+  lastUploadTime = 0
   if (watchId !== null) {
     navigator.geolocation.clearWatch(watchId)
     watchId = null
@@ -48,24 +49,13 @@ export async function uploadLocation(driverId, position) {
   if (now - lastUploadTime < UPLOAD_INTERVAL_MS) return
   lastUploadTime = now
 
-  const { latitude, longitude, accuracy } = position
-
-  // Upsert driver_locations
-  const { error: error1 } = await supabase.from('driver_locations').upsert(
-    { driver_id: driverId, latitude, longitude, accuracy: accuracy ?? null, updated_at: new Date().toISOString() },
-    { onConflict: 'driver_id' }
-  )
-  if (error1) console.error('[LocationService] SQL error upserting driver_locations:', error1)
-
-  // Also keep drivers.latitude/longitude in sync
-  const { error: error2 } = await supabase
-    .from('drivers')
-    .update({ latitude, longitude })
-    .eq('id', driverId)
-  if (error2) console.error('[LocationService] SQL error updating drivers:', error2)
-
-  if (!error1 && !error2) {
-    console.log('Driver saved to DB')
+  const { latitude, longitude } = position
+  const { data, error } = await supabase.rpc('record_driver_location', {
+    p_driver_id: driverId, p_latitude: latitude, p_longitude: longitude,
+  })
+  if (error || !data?.success) {
+    lastUploadTime = 0
+    console.error('[LocationService] GPS save failed:', error?.message || data?.error)
   }
 }
 

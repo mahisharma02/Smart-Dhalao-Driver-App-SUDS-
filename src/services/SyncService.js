@@ -8,7 +8,7 @@ import { isOnline, subscribeNetworkChange } from './NetworkMonitor'
 import { getAllOfflineActions, updateActionStatus, removeOfflineAction } from './OfflineService'
 import { getPhotosForAssignment } from './PhotoQueueService'
 import { uploadProofToStorage } from './StorageService'
-import { submitCollectionProof } from './AssignmentEngine'
+import { submitCollectionProof, markArrived } from './AssignmentEngine'
 import { supabase } from '../supabase/client'
 
 let isSyncing = false
@@ -95,6 +95,10 @@ async function syncSingleAction(action) {
 
     // 2. Upload photos if stored offline
     if (!['accepted', 'arrived'].includes(assignmentCheck.status)) throw new Error('Assignment is no longer active.')
+    if (assignmentCheck.status === 'accepted') {
+      const { error } = await markArrived(assignmentId, driverId, dhalaoId)
+      if (error) throw error
+    }
     let uploadedProofId = assignmentCheck.collection_proofs?.find(p => p.verification_status !== 'rejected')?.id ?? null
     const photos = await getPhotosForAssignment(assignmentId)
 

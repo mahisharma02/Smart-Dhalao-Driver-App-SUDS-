@@ -30,94 +30,27 @@ export async function insertAutomationLog(status, {
 
 // ── Accept ─────────────────────────────────────────────────────
 
-export async function acceptAssignment(assignmentId, notificationId, driverId, dhalaoId) {
+async function respondToAssignment(assignmentId, notificationId, accept) {
   try {
-    const now = new Date().toISOString()
-    console.log(`[AUDIT] [AssignmentEngine] Accepting assignment ${assignmentId} (Notif: ${notificationId}) for driver ${driverId}`)
-
-    // 1. Update assignment
-    const { data: accepted, error: aErr } = await supabase
-      .from('assignments')
-      .update({ status: 'accepted', accepted_at: now })
-      .eq('id', assignmentId).eq('driver_id', driverId).eq('status', 'pending')
-      .select('id').maybeSingle()
-    if (aErr) { console.error('[AUDIT] [Accept] assignment error:', aErr.message); return { error: aErr } }
-
-    if (!accepted) return { error: { message: 'Assignment is no longer pending.' } }
-
-    // 2. Update notification
-    const { error: nErr } = await supabase
-      .from('notifications')
-      .update({ status: 'accepted', is_read: true })
-      .eq('id', notificationId)
-    if (nErr) return { error: nErr }
-
-    // 3. Update driver status to 'assigned' + availability_mode to 'busy'
-    //    Phase 20: busy is set automatically on accept, cleared on complete.
-    //    The DB trigger trg_restore_driver_on_completion relies on
-    //    availability_mode='busy' to know it should restore to 'available'.
-    const { error: dErr } = await supabase
-      .from('drivers')
-      .update({ status: 'assigned', availability_mode: 'busy' })
-      .eq('id', driverId)
-    if (dErr) return { error: dErr }
-
-    // 4. Log (no dhalaoId/dhalaoName — we don't have it here, that's fine)
-    await insertAutomationLog('[Accept] Assignment accepted', {
-      driverId,
-      assignmentId,
-      notificationId,
+    const { data, error } = await supabase.rpc('respond_to_assignment', {
+      p_assignment_id: assignmentId,
+      p_notification_id: notificationId,
+      p_accept: accept,
     })
-
-    console.log(`[AUDIT] [AssignmentEngine] Assignment ACCEPTED successfully`)
+    if (error) return { error }
+    if (!data?.success) return { error: { message: data?.error || 'Assignment response failed.' } }
     return { error: null }
-  } catch (err) {
-    console.error('[AUDIT] [AssignmentEngine] Exception in acceptAssignment:', err)
-    return { error: err }
+  } catch (error) {
+    return { error }
   }
 }
 
-// ── Reject ─────────────────────────────────────────────────────
+export function acceptAssignment(assignmentId, notificationId) {
+  return respondToAssignment(assignmentId, notificationId, true)
+}
 
-export async function rejectAssignment(assignmentId, notificationId, driverId, dhalaoId) {
-  try {
-    console.log(`[AUDIT] [AssignmentEngine] Rejecting assignment ${assignmentId} (Notif: ${notificationId}) for driver ${driverId}`);
-    
-    // 1. Mark notification as rejected
-    console.log(`[AUDIT] Updating notification...`);
-    const { error: nErr } = await supabase
-      .from('notifications')
-      .update({ status: 'rejected' })
-      .eq('id', notificationId)
-    if (nErr) return { error: nErr };
-    
-    // 2. Update assignment status to rejected (required by user)
-    console.log(`[AUDIT] Updating assignment...`);
-    const { error: aErr } = await supabase
-      .from('assignments')
-      .update({ status: 'rejected' })
-      .eq('id', assignmentId)
-    if (aErr) return { error: aErr };
-    console.log(`[AUDIT] Assignment updated to rejected`);
-
-    // 3. Insert automation log
-    await insertAutomationLog('[Reject] Assignment rejected', { driverId, assignmentId, notificationId })
-
-    // 4. Call the reassignment RPC
-    console.log(`[AUDIT] Calling assignNextNearestDriver()`);
-    const { error: rpcErr } = await supabase.rpc('assignNextNearestDriver', { p_assignment_id: assignmentId });
-    if (rpcErr) {
-      console.error('[AUDIT] Reassignment RPC failed:', rpcErr.message);
-      return { error: rpcErr };
-    } else {
-      console.log('[AUDIT] Reassignment RPC executed successfully');
-    }
-
-    return { error: null }
-  } catch (err) {
-    console.error('[AUDIT] [AssignmentEngine] Exception in rejectAssignment:', err)
-    return { error: err }
-  }
+export function rejectAssignment(assignmentId, notificationId) {
+  return respondToAssignment(assignmentId, notificationId, false)
 }
 
 // ── Expire (countdown = 0) ─────────────────────────────────────
@@ -173,16 +106,16 @@ export async function logNavigationStarted(assignmentId, driverId, dhalaoId) {
 // ── Arrived ─────────────────────────────────────────────────────
 
 export async function markArrived(assignmentId, driverId, dhalaoId) {
-  // Update assignment status to 'arrived' so backend knows we're waiting for proof
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('assignments')
     .update({ status: 'arrived' })
-    .eq('id', assignmentId)
-    
-  if (error) console.error('[Arrived] assignment update error:', error.message)
-
+    .eq('id', assignmentId).eq('driver_id', driverId).eq('dhalao_id', dhalaoId)
+    .in('status', ['accepted', 'arrived'])
+    .select('id').maybeSingle()
+  if (error) return { error }
+  if (!data) return { error: { message: 'Assignment is no longer active.' } }
   await insertAutomationLog('[Arrived] Driver arrived', { driverId, assignmentId })
-  return { error }
+  return { error: null }
 }
 
 // ── Submit Proof ───────────────────────────────────────────────
