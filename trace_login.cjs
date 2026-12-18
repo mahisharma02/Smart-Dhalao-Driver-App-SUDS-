@@ -24,7 +24,7 @@ const puppeteer = require('puppeteer');
   
   console.log('Logging in with test credentials...');
   await page.type('input[type="email"]', 'jane_1782819557757@test.com');
-  await page.type('input[type="password"]', 'jZGGUqt2T9');
+  await page.type('input[type="password"]', process.env.SUDS_TEST_PASSWORD);
   
   await page.click('button[type="submit"]');
   

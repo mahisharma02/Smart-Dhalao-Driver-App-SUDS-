@@ -9,7 +9,7 @@ async function run() {
   // These are from test-approval.js
   const loginResult = await supabase.auth.signInWithPassword({
     email: 'jane_1782819557757@test.com',
-    password: 'jZGGUqt2T9'
+    password: process.env.SUDS_TEST_PASSWORD
   });
 
   console.log('\n2. Print the complete result of signInWithPassword().');

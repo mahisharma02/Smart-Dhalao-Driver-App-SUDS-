@@ -70,7 +70,7 @@ async function main() {
   console.log('\nStep 5: Logging in as Officer...');
   const { data: ol, error: oErr } = await anon.auth.signInWithPassword({
     email: 'officer@municipal.gov.in',
-    password: 'Password123!'
+    password: process.env.SUDS_TEST_PASSWORD
   });
   if (oErr) { console.error('  ❌ Officer login failed:', oErr.message); process.exit(1); }
   const officer = createClient(URL, ANON, { global: { headers: { Authorization: `Bearer ${ol.session.access_token}` } } });

@@ -24,7 +24,7 @@ async function recreateOfficer() {
   if (officer) {
     console.log('Officer exists! Updating password and metadata to ensure it works...')
     const { error: updateError } = await supabase.auth.admin.updateUserById(officer.id, {
-      password: 'Password123!',
+      password: process.env.SUDS_TEST_PASSWORD,
       user_metadata: { role: 'officer', full_name: 'MCD Officer' }
     })
     if (updateError) {
@@ -36,7 +36,7 @@ async function recreateOfficer() {
     console.log('Officer not found. Creating...')
     const { error: createError } = await supabase.auth.admin.createUser({
       email: 'officer@municipal.gov.in',
-      password: 'Password123!',
+      password: process.env.SUDS_TEST_PASSWORD,
       email_confirm: true,
       user_metadata: { role: 'officer', full_name: 'MCD Officer' }
     })

@@ -18,7 +18,7 @@ async function runOfflineVerification() {
   console.log('2. Logging in as Officer...');
   const { data: officerLogin, error: officerErr } = await supabaseAnon.auth.signInWithPassword({
     email: 'officer@municipal.gov.in',
-    password: 'Password123!'
+    password: process.env.SUDS_TEST_PASSWORD
   });
   if (officerErr) throw officerErr;
 

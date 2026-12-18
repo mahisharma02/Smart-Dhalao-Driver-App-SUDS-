@@ -9,7 +9,7 @@ async function createOfficer() {
   console.log('Creating officer account...')
   const { data, error } = await supabase.auth.signUp({
     email: 'officer@municipal.gov.in',
-    password: 'Password123!',
+    password: process.env.SUDS_TEST_PASSWORD,
     options: {
       data: {
         role: 'officer',
@@ -22,7 +22,7 @@ async function createOfficer() {
     if (error.message.includes('User already registered')) {
         console.log('User already exists! Credentials:')
         console.log('Email: officer.mcd.test@gmail.com')
-        console.log('Password: Admin@123')
+        console.log('Password: [configured test password]')
         process.exit(0)
     }
     console.error('Error:', error.message)
@@ -31,7 +31,7 @@ async function createOfficer() {
   
   console.log('Success! Credentials:')
   console.log('Email:', data.user.email)
-  console.log('Password: Admin@123')
+  console.log('Password: [configured test password]')
 }
 
 createOfficer()

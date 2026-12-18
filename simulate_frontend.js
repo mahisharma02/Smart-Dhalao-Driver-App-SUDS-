@@ -37,7 +37,7 @@ async function testDriverLogin() {
   // Using the credentials from the recent test-approval.js run
   const loginResult = await supabase.auth.signInWithPassword({
     email: 'jane_1782819557757@test.com', 
-    password: 'jZGGUqt2T9'
+    password: process.env.SUDS_TEST_PASSWORD
   });
   console.log('signInWithPassword error:', loginResult.error);
   

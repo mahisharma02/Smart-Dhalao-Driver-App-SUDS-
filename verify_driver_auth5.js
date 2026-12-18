@@ -10,7 +10,7 @@ async function testWorkflow() {
   console.log('0. Login as Officer');
   const { data: officerLogin } = await supabaseAnon.auth.signInWithPassword({
     email: 'officer@municipal.gov.in',
-    password: 'Password123!'
+    password: process.env.SUDS_TEST_PASSWORD
   });
   const officerJwt = officerLogin.session.access_token;
 

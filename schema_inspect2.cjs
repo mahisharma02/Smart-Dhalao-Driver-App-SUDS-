@@ -7,7 +7,7 @@ const SUPABASE_URL = 'https://ayucatrmlenxbojnrnde.supabase.co'
 const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF5dWNhdHJtbGVueGJvam5ybmRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwMzY3NDUsImV4cCI6MjA5NzYxMjc0NX0.y7oc8gGSHCSyE0AGF707HwkNJ6Ol66Ki5nF0-902u1k'
 
 // The service role key from system_recovery.js — try this too
-const SERVICE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF5dWNhdHJtbGVueGJvam5ybmRlIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4MjAzNjc0NSwiZXhwIjoyMDk3NjEyNzQ1fQ.jMvFvj9aB26a9B84QeA72wF5zE4f8E6h0V8J6x2T9vY'
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
 
 const PROJECT_REF = 'ayucatrmlenxbojnrnde'
 

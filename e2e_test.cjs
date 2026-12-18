@@ -11,7 +11,7 @@ async function runTest() {
   
   const { data: officerLogin } = await supabaseAnon.auth.signInWithPassword({
     email: 'officer@municipal.gov.in',
-    password: 'Password123!'
+    password: process.env.SUDS_TEST_PASSWORD
   });
   const officerJwt = officerLogin.session.access_token;
 
@@ -40,7 +40,6 @@ async function runTest() {
 
   const email = edgeData.email;
   const password = edgeData.tempPassword;
-  console.log(`Created Driver: ${email} / ${password}`);
 
   console.log('\n2. Launching Puppeteer to test Driver App Production URL...');
   

@@ -7,7 +7,7 @@ const supabase = createClient(url, anonKey);
 async function run() {
   const loginResult = await supabase.auth.signInWithPassword({
     email: 'jane_1782819557757@test.com',
-    password: 'jZGGUqt2T9'
+    password: process.env.SUDS_TEST_PASSWORD
   });
 
   const session = loginResult.data.session;
