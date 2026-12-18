@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import { AppContext } from '../App'
+import { ProofImage } from '../components/ProofImage'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { logNavigationStarted, markArrived } from '../services/AssignmentEngine'
 import { queueOfflineCompletion } from '../services/OfflineService'
@@ -34,7 +35,7 @@ function RecenterMap({ lat, lng }) {
 }
 
 export const ActiveTripPage = () => {
-  const { driver, activeAssignment, tripCompleted, clearTripCompleted, driverLocation, t } = useContext(AppContext)
+  const { driver, activeAssignment, tripCompleted, clearTripCompleted, driverLocation, reloadActiveAssignment, t } = useContext(AppContext)
   const navigate = useNavigate()
   
   const [isUploading, setIsUploading] = useState(false)
@@ -98,8 +99,9 @@ export const ActiveTripPage = () => {
       return
     }
     if (isOnline()) {
-      const { error } = await markArrived(activeAssignment.id, driver.id, dhalao.id)
+      const { error } = await markArrived(activeAssignment.id, driver.id, dhalao.id, dLat, dLon)
       if (error) setValidationError(error.message || t('error'))
+      else await reloadActiveAssignment()
     } else {
       setArrivedOffline(true)
     }
@@ -118,10 +120,11 @@ export const ActiveTripPage = () => {
     setIsUploading(true)
     setUploadError(null)
 
+    let proofData = null
     try {
       const compressedFile = await compressImage(file)
       
-      const proofData = {
+      proofData = {
         assignmentId: activeAssignment.id,
         driverId: driver.id,
         dhalaoId: dhalao.id,
@@ -154,7 +157,11 @@ export const ActiveTripPage = () => {
       }
     } catch (err) {
       console.error(err)
-      setUploadError(err?.message || t('uploadFailed', 'Failed to save photo. Please try again.'))
+      const networkError = !isOnline() || err instanceof TypeError || /network|failed to fetch|fetch failed|connection/i.test(err?.message || '')
+      if (proofData && networkError) {
+        try {await queueOfflineCompletion(proofData);setCompletedOffline(true)}
+        catch (queueError) {setUploadError(queueError.message || 'Unable to save offline photo.')}
+      } else setUploadError(err?.message || t('uploadFailed', 'Failed to save photo. Please try again.'))
     } finally {
       e.target.value = ''
       setIsUploading(false)
@@ -274,7 +281,7 @@ export const ActiveTripPage = () => {
         
         {proofUrl && (
           <div className="rounded-[16px] overflow-hidden border-4 border-surface w-44 h-44 shadow-sm mb-5">
-            <img src={proofUrl} alt="Proof" className="w-full h-full object-cover" />
+            <ProofImage value={proofUrl} alt="Proof" className="w-full h-full object-cover" />
           </div>
         )}
 

@@ -120,7 +120,7 @@ export const useActiveAssignment = (driverId) => {
           }
         }
       )
-      .subscribe()
+      .subscribe(status => { if (status === 'SUBSCRIBED') load() })
 
     return () => {
       requestVersion.current++
@@ -158,7 +158,7 @@ export const useActiveAssignment = (driverId) => {
         },
         () => load()
       )
-      .subscribe()
+      .subscribe(status => { if (status === 'SUBSCRIBED') load() })
 
     return () => supabase.removeChannel(channel)
   }, [driverId, load])
@@ -175,7 +175,8 @@ export const useActiveAssignment = (driverId) => {
   useEffect(() => {
     const reconnect = () => load()
     window.addEventListener('online', reconnect)
-    return () => window.removeEventListener('online', reconnect)
+    const interval=setInterval(()=>{if(isOnline())load()},15000)
+    return () => {window.removeEventListener('online', reconnect);clearInterval(interval)}
   }, [load])
 
   return { activeAssignment, tripCompleted, clearTripCompleted, reload: load }

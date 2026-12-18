@@ -1,4 +1,4 @@
-import React, { createContext, useMemo, useEffect } from 'react'
+import React, { createContext, useMemo, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useAssignments } from './hooks/useAssignments'
 import { useLanguage } from './hooks/useLanguage'
@@ -41,6 +41,8 @@ function AuthenticatedApp({ session, user, driver: initialDriver, setDriver }) {
   const { lang, setLang, t } = useLanguage()
   const { location: driverLocation } = useLocation(initialDriver?.id)
   const { activeNotification, dismissNotification } = useNotifications(initialDriver?.id)
+  const [popupOpen,setPopupOpen]=useState(true)
+  useEffect(()=>{setPopupOpen(true)},[activeNotification?.id])
   const { activeAssignment, tripCompleted, clearTripCompleted, reload: reloadActiveAssignment } = useActiveAssignment(initialDriver?.id)
 
   // ProtectedRoute owns the resolved driver profile; avoid a second fetch and conflicting state.
@@ -66,7 +68,7 @@ function AuthenticatedApp({ session, user, driver: initialDriver, setDriver }) {
     lang, setLang, t,
     driverLocation,
     activeAssignment, tripCompleted, clearTripCompleted, reloadActiveAssignment,
-    activeNotification, dismissNotification,
+    activeNotification, dismissNotification, showPendingAssignment:()=>setPopupOpen(true),
   }), [
     session, user, effectiveDriver, setDriver,
     assignmentData, lang, setLang, t,
@@ -79,8 +81,8 @@ function AuthenticatedApp({ session, user, driver: initialDriver, setDriver }) {
     <AppContext.Provider value={contextValue}>
       {/* Global overlays */}
       <ConnectionStatus driverId={effectiveDriver?.id} />
-      {activeNotification && (
-        <AssignmentPopup key={activeNotification.id} assignment={activeNotification} onDismiss={dismissNotification} />
+      {activeNotification && popupOpen && (
+        <AssignmentPopup key={activeNotification.id} assignment={activeNotification} onDismiss={dismissNotification} onClose={()=>setPopupOpen(false)} />
       )}
 
       <Routes>

@@ -1,6 +1,6 @@
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback, useRef } from 'react'
 import { CheckCircle2, WifiOff, Wifi } from 'lucide-react'
-import { setDriverAvailability, handleDriverGoingOffline } from '../services/driverService'
+import { setDriverAvailability, getDriverByAuthId } from '../services/driverService'
 
 // Only Available and Offline are driver-selectable.
 // Busy is set automatically by the system when a driver accepts an assignment.
@@ -48,6 +48,7 @@ const BUSY_TAG = { emoji: '🟡', label: 'Busy', tagColor: '#92400E', tagBg: '#F
 export const AvailabilityToggle = ({ driver, onUpdate }) => {
   const currentMode = driver?.availability_mode ?? 'available'
   const [loading, setLoading] = useState(false)
+  const inFlight = useRef(false)
   const [toast, setToast] = useState(null)
 
   const showToast = (msg, isError = false) => {
@@ -56,29 +57,23 @@ export const AvailabilityToggle = ({ driver, onUpdate }) => {
   }
 
   const handleChange = useCallback(async (newMode) => {
-    if (newMode === currentMode || loading) return
-
+    if (newMode === currentMode || inFlight.current || driver?.status === 'assigned' || currentMode === 'busy') return
+    if (!navigator.onLine) { showToast('Reconnect to change availability.', true); return }
+    inFlight.current = true
     setLoading(true)
-
-    // If going offline, also cancel pending notifications and trigger reassignment
-    if (newMode === 'offline') {
-      await handleDriverGoingOffline(driver.id)
-    }
-
-    const { data, error } = await setDriverAvailability(driver.id, newMode)
-
-    setLoading(false)
-
-    if (error) {
+    try {
+      const { error } = await setDriverAvailability(driver.id, newMode)
+      if (error) throw error
+      const { data: refreshed, error: refreshError } = await getDriverByAuthId(driver.auth_user_id)
+      if (refreshError || !refreshed) throw refreshError || new Error('Unable to refresh driver status.')
+      onUpdate?.(refreshed)
+      showToast(`Status: ${refreshed.availability_mode}`)
+    } catch (error) {
       showToast(`Failed to update status: ${error.message}`, true)
-      return
+    } finally {
+      inFlight.current = false
+      setLoading(false)
     }
-
-    const modeObj = MODES.find((m) => m.key === newMode)
-    showToast(`You are now ${modeObj?.label}`)
-
-    // Optimistic: propagate update to parent
-    if (onUpdate) onUpdate({ ...driver, availability_mode: newMode })
   }, [driver, currentMode, loading, onUpdate])
 
   // Determine display state — busy is a system-controlled state

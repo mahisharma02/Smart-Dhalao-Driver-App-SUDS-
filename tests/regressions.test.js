@@ -75,3 +75,12 @@ test('proof validation rejects unsupported, empty and oversized files', () => {
   assert.match(validateProofFile({type:'image/jpeg',size:0}), /non-empty/)
   assert.match(validateProofFile({type:'image/jpeg',size:21*1024*1024}), /20 MB/)
 })
+
+import { indiaMonthRange } from '../src/utils/monthRange.js'
+test('monthly count uses India calendar boundary, including year rollover', () => {
+  const x=indiaMonthRange(new Date('2025-12-31T18:30:00Z'))
+  assert.equal(x.start,'2025-12-31T18:30:00.000Z')
+  assert.equal(x.end,'2026-01-31T18:30:00.000Z')
+  assert.equal(x.year,2026)
+  assert.equal(x.month,0)
+})

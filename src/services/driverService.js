@@ -20,12 +20,10 @@ export const updateDriverStatus = async (driverId, status) => {
 }
 
 export const updateDriverLocation = async (driverId, latitude, longitude) => {
-  const { data, error } = await supabase
-    .from('driver_locations')
-    .upsert(
-      { driver_id: driverId, latitude, longitude, updated_at: new Date().toISOString() },
-      { onConflict: 'driver_id' }
-    )
+  const { data, error } = await supabase.rpc('record_driver_location', {
+    p_driver_id: driverId, p_latitude: latitude, p_longitude: longitude,
+  })
+  if (!error && !data?.success) return { data: null, error: { message: data?.error || 'GPS save failed' } }
   return { data, error }
 }
 

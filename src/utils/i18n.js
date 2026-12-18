@@ -46,7 +46,7 @@ const translations = {
     uploadFailed: 'Upload failed. Please try again.',
     queuedOffline: 'Offline: Photo queued for upload.',
     queuedOfflineDesc: 'Your photo is saved locally and will upload automatically when internet is restored.',
-    photoUploaded: 'Photo Uploaded Successfully',
+    photoUploaded: 'Photo Uploaded Successfully', collectionCompletedAction: 'COLLECTION COMPLETED',
     returnHomeSafely: 'Return to Dashboard',
     arrived: 'You have Arrived!', waitingForSensor: 'Waiting for Sensor Confirmation...',
     tripCompleted: 'Trip Completed!', sensorConfirmed: 'Sensor confirmed. Dhalao emptied.',
@@ -107,7 +107,7 @@ const translations = {
     uploadFailed: 'अपलोड विफल। कृपया पुनः प्रयास करें।',
     queuedOffline: 'ऑफ़लाइन: तस्वीर कतार में है।',
     queuedOfflineDesc: 'तस्वीर स्थानीय रूप से सहेजी गई है। इंटरनेट आने पर यह अपने आप अपलोड हो जाएगी।',
-    photoUploaded: 'तस्वीर सफलतापूर्वक अपलोड हुई',
+    photoUploaded: 'तस्वीर सफलतापूर्वक अपलोड हुई', collectionCompletedAction: 'संग्रहण पूरा हुआ',
     returnHomeSafely: 'डैशबोर्ड पर लौटें',
     arrived: 'आप पहुँच गए!', waitingForSensor: 'सेंसर की पुष्टि की प्रतीक्षा...',
     tripCompleted: 'यात्रा पूर्ण!', sensorConfirmed: 'सेंसर ने पुष्टि की। ढलाओ खाली हुआ।',
@@ -126,7 +126,7 @@ const translations = {
 const STORAGE_KEY = 'dhalao_lang'
 export const getSavedLanguage = () => localStorage.getItem(STORAGE_KEY) || 'en'
 export const saveLanguage = (lang) => localStorage.setItem(STORAGE_KEY, lang)
-export const t = (lang, key) => translations[lang]?.[key] ?? translations['en'][key] ?? key
+export const t = (lang, key, fallback) => translations[lang]?.[key] ?? translations['en'][key] ?? fallback ?? key
 export const LANGUAGES = [
   { code: 'en', label: 'English', nativeLabel: 'English' },
   { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी' },

@@ -1,47 +1,16 @@
-import React, { useContext, useEffect, useState } from 'react'
+import React, { useContext, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppContext } from '../App'
 import { ActiveTripBanner } from '../components/ActiveTripBanner'
 import { HistoryCard } from '../components/HistoryCard'
 import { LoadingSpinner } from '../components/LoadingSpinner'
-import { getAssignmentsByDriver } from '../services/assignmentService'
-import { supabase } from '../supabase/client'
 import { Clock } from 'lucide-react'
 
 export const HistoryPage = () => {
-  const { driver, activeAssignment, lang, t } = useContext(AppContext)
+  const { activeAssignment, lang, t, assignments: assignmentData } = useContext(AppContext)
   const navigate = useNavigate()
-  const [assignments, setAssignments] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-
-  const load = async () => {
-    if (!driver?.id) return
-    setLoading(true)
-    
-    // Fetch individual assignments
-    const { data: assignData, error: assignErr } = await getAssignmentsByDriver(driver.id)
-    if (assignErr) setError(assignErr.message)
-    else setAssignments(assignData ?? [])
-
-    setLoading(false)
-  }
-
-  useEffect(() => {
-    if (!driver?.id) return
-    load()
-
-    // Realtime: re-fetch when assignments change for this driver
-    const channel = supabase
-      .channel(`history-assignments-${driver.id}`)
-      .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'assignments',
-        filter: `driver_id=eq.${driver.id}`
-      }, () => load())
-      .subscribe()
-
-    return () => supabase.removeChannel(channel)
-  }, [driver?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const {assignments,loading,error,refetch}=assignmentData
+  useEffect(()=>{ refetch(); },[refetch])
 
   return (
     <div style={{ minHeight: '100dvh', backgroundColor: '#FFFFFF', paddingBottom: '90px' }}>

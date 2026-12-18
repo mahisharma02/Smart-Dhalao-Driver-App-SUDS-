@@ -9,7 +9,7 @@ import { notificationSecondsLeft } from '../utils/notificationState'
 
 const pad = (n) => String(n).padStart(2, '0')
 
-export const AssignmentPopup = ({ assignment: notification, onDismiss }) => {
+export const AssignmentPopup = ({ assignment: notification, onDismiss, onClose }) => {
   const { driver, t, driverLocation, reloadActiveAssignment } = useContext(AppContext)
   const navigate = useNavigate()
 
@@ -104,6 +104,7 @@ export const AssignmentPopup = ({ assignment: notification, onDismiss }) => {
               {dhalao.dhalao_name ?? '—'}
             </h2>
           </div>
+          <button type="button" aria-label="Close assignment popup" disabled={acting} onClick={onClose} className="text-white p-1"><X size={20}/></button>
           {/* Countdown */}
           <div className={`rounded-[12px] px-3 py-2 text-center min-w-[68px] ${urgency ? 'bg-red-700 border-2 border-red-300' : 'bg-white/20'}`}>
             <p className="text-white text-[22px] font-black m-0 tabular-nums tracking-wide leading-none">

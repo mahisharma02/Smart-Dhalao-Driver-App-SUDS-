@@ -1,44 +1,54 @@
 import React, { useContext, useEffect, useState } from 'react'
 import { AppContext } from '../App'
+import { indiaMonthRange } from '../utils/monthRange'
 import { supabase } from '../supabase/client'
 import { CheckCircle2, CheckCircle, TrendingUp, Award, Calendar, XCircle, AlertCircle } from 'lucide-react'
 
 const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export const PerformancePage = () => {
-  const { driver, lang, t } = useContext(AppContext)
+  const { driver, lang, t, assignments } = useContext(AppContext)
   const [monthlyStats, setMonthlyStats] = useState([])
+  const [completedCount,setCompletedCount] = useState(null)
+  const [statsError,setStatsError] = useState(null)
 
   useEffect(() => {
+    let stopped=false
     const loadStats = async () => {
       if (!driver?.id) return
-      const { data } = await supabase
+      const range=indiaMonthRange()
+      const {count,error:countError}=await supabase.from('assignments').select('id',{head:true,count:'exact'}).eq('driver_id',driver.id).eq('status','completed').gte('completed_at',range.start).lt('completed_at',range.end)
+      const { data, error } = await supabase
         .from('driver_monthly_stats')
         .select('*')
         .eq('driver_id', driver.id)
         .order('year', { ascending: false })
         .order('month', { ascending: false })
-      if (data) setMonthlyStats(data)
+      if(stopped)return
+      if (error || countError) {setStatsError((error||countError).message);return}
+      setStatsError(null);setCompletedCount(count ?? 0);setMonthlyStats(data||[])
     }
-    loadStats()
+    loadStats().catch(e=>{if(!stopped)setStatsError(e.message)})
 
     const channel = supabase
       .channel(`performance-stats-${driver?.id}`)
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'driver_monthly_stats', filter: `driver_id=eq.${driver?.id}`
       }, () => loadStats())
-      .subscribe()
-
-    return () => supabase.removeChannel(channel)
-  }, [driver?.id])
+      .subscribe(status=>{if(status==='SUBSCRIBED')loadStats()})
+    const interval=setInterval(loadStats,15000)
+    window.addEventListener('online',loadStats)
+    return ()=>{stopped=true;clearInterval(interval);window.removeEventListener('online',loadStats);supabase.removeChannel(channel)}
+  }, [driver?.id,assignments?.assignments])
 
   if (!driver) return null
 
-  const completedThisMonth = driver.monthly_completed_jobs ?? 0
+  const completedThisMonth = completedCount ?? '—'
 
   const now = new Date()
-  const currentMonth = monthNames[now.getMonth()]
-  const currentYear = now.getFullYear()
+  const range=indiaMonthRange(now)
+  const currentMonth = monthNames[range.month]
+  const currentYear = range.year
   const lastUpdated = now.toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 
   return (
@@ -50,6 +60,7 @@ export const PerformancePage = () => {
       </div>
 
       <div className="px-6 space-y-4 mb-6">
+        {statsError && <p role="alert">Unable to refresh performance data.</p>}
         {/* Tasks Completed This Month */}
         <div className="bg-white rounded-2xl border border-border shadow-sm p-5">
           <div className="flex items-center gap-2 text-text-muted mb-4">

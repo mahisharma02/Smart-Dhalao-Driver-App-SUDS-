@@ -2,6 +2,7 @@ import React, { useEffect, useState, useContext } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { AppContext } from '../App'
 import { supabase } from '../supabase/client'
+import { ProofImage } from '../components/ProofImage'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { ArrowLeft, MapPin, Clock, CheckCircle2, Image as ImageIcon } from 'lucide-react'
 import { formatDate, formatTime } from '../utils/formatters'
@@ -16,6 +17,9 @@ export const HistoryDetail = () => {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setData(null)
     async function load() {
       if (!id || !driver?.id) return
       
@@ -30,12 +34,14 @@ export const HistoryDetail = () => {
         .eq('driver_id', driver.id)
         .single()
 
+      if (cancelled) return
       if (!error && assignmentData) {
         setData(assignmentData)
       }
       setLoading(false)
     }
-    load()
+    load().catch(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [id, driver?.id])
 
   if (loading) return <div style={{ height: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><LoadingSpinner /></div>
@@ -106,7 +112,7 @@ export const HistoryDetail = () => {
               </h3>
               
               <div style={{ borderRadius: '16px', overflow: 'hidden', backgroundColor: '#F8F9FA', border: '1px solid #E5E7EB', marginBottom: '16px' }}>
-                <img src={proof.photo_url} alt="Proof" style={{ width: '100%', height: 'auto', display: 'block' }} />
+                <ProofImage value={proof.photo_url} alt="Proof" style={{ width: '100%', height: 'auto', display: 'block' }} />
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>

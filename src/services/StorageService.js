@@ -61,10 +61,10 @@ export const compressImage = (file, maxWidth = 1920, maxHeight = 1920, quality =
 }
 
 /**
- * Uploads a file to Supabase Storage and returns the public URL.
+ * Uploads a file to Supabase Storage and returns the bucket-relative object path.
  */
 export const uploadProofToStorage = async (assignmentId, file) => {
-  const timestamp = Date.now()
+  const timestamp = crypto.randomUUID()
   const ext = file.name.split('.').pop() || 'jpg'
   const filePath = `${assignmentId}/${timestamp}.${ext}`
 
@@ -80,9 +80,21 @@ export const uploadProofToStorage = async (assignmentId, file) => {
     throw error
   }
 
-  const { data: publicData } = supabase.storage
-    .from('collection-proofs')
-    .getPublicUrl(filePath)
+  return filePath
+}
 
-  return publicData.publicUrl
+export function extractProofPath(value) {
+  if (typeof value !== 'string') return null
+  const prefix = '/storage/v1/object/public/collection-proofs/'
+  const path = value.startsWith('https://') && value.includes(prefix)
+    ? value.split(prefix)[1] : value
+  return /^[0-9a-f-]{36}\/[^/]+$/i.test(path) ? path : null
+}
+
+export async function getSignedProofUrl(value) {
+  const path = extractProofPath(value)
+  if (!path) throw new Error('Proof image path is unavailable.')
+  const { data, error } = await supabase.storage.from('collection-proofs').createSignedUrl(path, 300)
+  if (error || !data?.signedUrl) throw error || new Error('Proof image is unavailable.')
+  return data.signedUrl
 }

@@ -67,15 +67,15 @@ export const LoginPage = () => {
           <label style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>{t('email')}</label>
           <div style={{ position: 'relative' }}>
             <span style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', display: 'flex' }}><Mail size={18} /></span>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('emailPlaceholder')} autoComplete="email" required style={{ ...inputStyle, padding: '16px 16px 16px 46px' }} onFocus={(e) => (e.target.style.borderColor = '#153010')} onBlur={(e) => (e.target.style.borderColor = '#E5E7EB')} />
+            <input aria-label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('emailPlaceholder')} autoComplete="email" required style={{ ...inputStyle, padding: '16px 16px 16px 46px' }} onFocus={(e) => (e.target.style.borderColor = '#153010')} onBlur={(e) => (e.target.style.borderColor = '#E5E7EB')} />
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <label style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>{t('password')}</label>
           <div style={{ position: 'relative' }}>
             <span style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', display: 'flex' }}><Lock size={18} /></span>
-            <input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('passwordPlaceholder')} autoComplete="current-password" required style={{ ...inputStyle, padding: '16px 48px 16px 46px' }} onFocus={(e) => (e.target.style.borderColor = '#153010')} onBlur={(e) => (e.target.style.borderColor = '#E5E7EB')} />
-            <button type="button" onClick={() => setShowPassword((v) => !v)} style={{ position: 'absolute', right: '16px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: '#9CA3AF', display: 'flex' }}>
+            <input aria-label="Password" type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('passwordPlaceholder')} autoComplete="current-password" required style={{ ...inputStyle, padding: '16px 48px 16px 46px' }} onFocus={(e) => (e.target.style.borderColor = '#153010')} onBlur={(e) => (e.target.style.borderColor = '#E5E7EB')} />
+            <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((v) => !v)} style={{ position: 'absolute', right: '16px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: '#9CA3AF', display: 'flex' }}>
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>

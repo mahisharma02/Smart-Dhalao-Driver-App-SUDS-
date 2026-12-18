@@ -4,6 +4,7 @@ import { ActiveTripBanner } from '../components/ActiveTripBanner'
 import { LanguageSelector } from '../components/LanguageSelector'
 import { StatusBadge, AvailabilityBadge } from '../components/StatusBadge'
 import { AvailabilityToggle } from '../components/AvailabilityToggle'
+import { cacheDriverProfile, cacheActiveAssignment } from '../services/LocalStorageService'
 import { supabase } from '../supabase/client'
 import { useNavigate } from 'react-router-dom'
 import { User, Phone, Mail, LogOut, Globe, Activity } from 'lucide-react'
@@ -24,11 +25,16 @@ export const ProfilePage = () => {
   const { driver, activeAssignment, lang, setLang, t, setDriver } = useContext(AppContext)
   const navigate = useNavigate()
   const [logoutLoading, setLogoutLoading] = React.useState(false)
+  const [logoutError,setLogoutError]=React.useState(null)
 
   const handleLogout = async () => {
     setLogoutLoading(true)
-    await supabase.auth.signOut()
-    navigate('/login', { replace: true })
+    try {
+      const {error}=await supabase.auth.signOut()
+      if(error)throw error
+      cacheDriverProfile(null);cacheActiveAssignment(null)
+      navigate('/login',{replace:true})
+    } catch(error){setLogoutError(error.message || 'Unable to log out.');setLogoutLoading(false)}
   }
 
   if (!driver) return (
@@ -114,6 +120,7 @@ export const ProfilePage = () => {
           <LanguageSelector lang={lang} setLang={setLang} />
         </div>
 
+        {logoutError && <p role="alert">{logoutError}</p>}
         <button
           onClick={handleLogout}
           disabled={logoutLoading}

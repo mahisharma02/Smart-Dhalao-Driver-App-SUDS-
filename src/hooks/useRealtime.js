@@ -29,7 +29,7 @@ export const useRealtime = (driverId, {
         (p) => { console.log('[RT] Assignment', p.eventType); onAssignmentChange?.(p) })
       .subscribe((s) => {
         console.log('[RT] Assignments:', s)
-        if (s === 'SUBSCRIBED') console.log('NOTIFICATIONS CONNECTED')
+        if (s === 'SUBSCRIBED') onAssignmentChange?.()
       })
 
     // Notifications (INSERT only — updates handled in useNotifications)

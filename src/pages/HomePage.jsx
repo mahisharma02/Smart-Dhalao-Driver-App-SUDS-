@@ -13,7 +13,7 @@ import { isOnline } from '../services/NetworkMonitor'
 import { AvailabilityToggle } from '../components/AvailabilityToggle'
 
 export const HomePage = () => {
-  const { driver, activeAssignment, activeNotification, lang, setLang, t, setDriver } = useContext(AppContext)
+  const { driver, activeAssignment, activeNotification, lang, setLang, t, setDriver, showPendingAssignment } = useContext(AppContext)
   const navigate = useNavigate()
   const [offlineCount, setOfflineCount] = useState(0)
 
@@ -107,7 +107,7 @@ export const HomePage = () => {
             </div>
             <div className="flex gap-3 mt-4 relative z-10">
               <button
-                onClick={() => {}}
+                onClick={showPendingAssignment}
                 className="w-full bg-white text-danger flex items-center justify-center gap-2 font-black text-[16px] py-4 rounded-xl shadow-md"
               >
                 View Pending Assignment

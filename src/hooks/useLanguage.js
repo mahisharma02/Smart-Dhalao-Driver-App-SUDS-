@@ -9,7 +9,7 @@ export const useLanguage = () => {
     setLangState(newLang)
   }, [])
 
-  const translate = useCallback((key) => t(lang, key), [lang])
+  const translate = useCallback((key, fallback) => t(lang, key, fallback), [lang])
 
   return { lang, setLang, t: translate }
 }
